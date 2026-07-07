@@ -1,4 +1,12 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LuxeValue — Used Luxury Car Prices (India)</title>
+</head>
+<body>
+
 <style>
   :root{
     --bg:#0d0f14; --panel:#161a22; --panel2:#1e232e; --line:#2a3140;
@@ -197,7 +205,7 @@ function estimate({make,model,year,km,variant,fuel,transmission,city}){
   adjusted.forEach(a=>srcMix[a.source]=(srcMix[a.source]||0)+1);
   const rank={spinny_sold:0,spinny_listed:1};
   const shown=[...adjusted].sort((a,b)=>{
-    const dr=(rank[a.source]??2)-(rank[b.source]??2);
+    const dr=(rank[a.source]!==undefined?rank[a.source]:2)-(rank[b.source]!==undefined?rank[b.source]:2);
     if(dr) return dr;
     const dy=Math.abs(a.year-year)-Math.abs(b.year-year);
     if(dy) return dy;
@@ -338,3 +346,6 @@ function render(r,sel){
   onMake();
 })();
 </script>
+
+</body>
+</html>
