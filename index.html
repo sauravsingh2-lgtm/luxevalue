@@ -136,7 +136,7 @@ function adjustComp(c, targetYear, targetKm){
   return Math.round(adj);
 }
 
-function selectComps(make, model, variant, fuel, trans, city){
+function selectComps(make, model, variant, fuel, trans, city, targetYear){
   const base=POOL.filter(c=>norm(c.make)===norm(make)&&norm(c.model)===norm(model));
   if(!base.length) return [[], 'no-match', 'none'];
   let tier=base, scope='all cities';
@@ -146,6 +146,13 @@ function selectComps(make, model, variant, fuel, trans, city){
     else scope=`all cities (thin in ${city})`;
   }
   let label='model';
+  // year proximity first: same-year comps need no extrapolation
+  if(targetYear){
+    for(const band of [0,1,2]){
+      const sub=tier.filter(c=>c.year&&Math.abs(c.year-targetYear)<=band);
+      if(sub.length>=MIN_COMPS){tier=sub;label+=band?`±${band}y`:' same-yr';break;}
+    }
+  }
   if(variant){
     const sub=tier.filter(c=>norm(c.variant)===norm(variant));
     if(sub.length>=MIN_COMPS){tier=sub;label='variant';}
@@ -175,7 +182,7 @@ function cityBreakdown(make, model, year, km){
 }
 
 function estimate({make,model,year,km,variant,fuel,transmission,city}){
-  const [comps,tier,scope]=selectComps(make,model,variant,fuel,transmission,city);
+  const [comps,tier,scope]=selectComps(make,model,variant,fuel,transmission,city,year);
   if(!comps.length) return {ok:false,reason:'No comparable listings for that make/model in this snapshot.'};
   const adjusted=comps.map(c=>{
     const adj=adjustComp(c,year,km);
@@ -292,7 +299,7 @@ function render(r,sel){
       <td>${c.fuel||'—'} · ${c.transmission||'—'}</td>
       <td>${c.city||'—'} <span class="adj">${c.seller||''}</span></td>
       <td><span class="src">${SRC[c.source]||c.source||'—'}</span></td>
-      <td class="p">${fmtL(c.adjusted_price)}<div class="adj">${c.is_dealer?'buy ≈ '+fmtL(c.effective_price):c.source==='spinny_sold'?'sold price':c.source==='spinny_listed'?'fixed price':'private'}</div></td>
+      <td class="p">${fmtL(c.price)}<div class="adj">${c.source==='spinny_sold'?'sold at':c.source==='spinny_listed'?'fixed price':c.is_dealer?'asking':'private ask'} · adj to your car ${fmtL(c.adjusted_price)}${c.is_dealer?' · buy ≈ '+fmtL(c.effective_price):''}</div></td>
       <td>${c.link?`<a href="${c.link}" target="_blank" rel="noopener">view ↗</a>`:(c.source&&c.source.indexOf('spinny')===0?`<span class="adj">ID ${String(c.id||'').split(':').pop()}</span>`:'')}</td>
     </tr>`).join('');
   const srcMix=Object.entries(r.source_mix||{}).map(([k,v])=>`${SRC[k]||k} ${v}`).join(' · ');
@@ -332,7 +339,7 @@ function render(r,sel){
       <div class="cities">${cityRows}</div>`:''}
     <h2 style="margin-top:24px">Comparable Listings</h2>
     <div class="tablewrap"><table>
-      <thead><tr><th>Year</th><th>Variant</th><th>KM</th><th>Fuel/Trans</th><th>Location</th><th>Source</th><th>Asking / Buy</th><th></th></tr></thead>
+      <thead><tr><th>Year</th><th>Variant</th><th>KM</th><th>Fuel/Trans</th><th>Location</th><th>Source</th><th>Actual Price</th><th></th></tr></thead>
       <tbody>${rows}</tbody></table></div>`;
 }
 
