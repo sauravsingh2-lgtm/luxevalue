@@ -158,16 +158,19 @@ function selectComps(make, model, variant, fuel, trans, city){
   return [tier,label,scope];
 }
 
+// BOF applies only to negotiable dealer/specialist asking — never Spinny/private
+const isDiscountable = c => ['dealer','specialist'].includes(norm(c.seller));
+
 function cityBreakdown(make, model, year, km){
   const by={};
   for(const c of POOL){
     if(norm(c.make)!==norm(make)||norm(c.model)!==norm(model)) continue;
     const k=c.search_city||c.city||'—';
-    (by[k]=by[k]||[]).push(adjustComp(c,year,km));
+    (by[k]=by[k]||[]).push([adjustComp(c,year,km), isDiscountable(c)]);
   }
   return Object.entries(by).map(([city,v])=>({
-    city, asking_median:Math.round(median(v)),
-    buy_median:Math.round(median(v)*(1-BOF_MID)), n:v.length
+    city, asking_median:Math.round(median(v.map(x=>x[0]))),
+    buy_median:Math.round(median(v.map(x=>x[1]?x[0]*(1-BOF_MID):x[0]))), n:v.length
   })).sort((a,b)=>b.asking_median-a.asking_median);
 }
 
@@ -176,7 +179,7 @@ function estimate({make,model,year,km,variant,fuel,transmission,city}){
   if(!comps.length) return {ok:false,reason:'No comparable listings for that make/model in this snapshot.'};
   const adjusted=comps.map(c=>{
     const adj=adjustComp(c,year,km);
-    const isDealer=['dealer','specialist'].includes(norm(c.seller));
+    const isDealer=isDiscountable(c);
     return {...c,adjusted_price:adj,is_dealer:isDealer,
             effective_price:isDealer?Math.round(adj*(1-BOF_MID)):adj};
   });
@@ -195,8 +198,10 @@ function estimate({make,model,year,km,variant,fuel,transmission,city}){
     lo=Math.round(pctile(basisPool,.25)); hi=Math.round(pctile(basisPool,.75));
     basisN=basisPool.length;
   }else{
-    est=Math.round(ask*(1-BOF_MID));
-    lo=Math.round(ask*(1-BOF_MAX)); hi=Math.round(ask*(1-BOF_MIN));
+    // dealer asking gets BOF; Spinny/private prices pass through untouched
+    const eff=r=>adjusted.map(a=>a.is_dealer?a.adjusted_price*(1-r):a.adjusted_price).sort((x,y)=>x-y);
+    est=Math.round(pctile(eff(BOF_MID),.5));
+    lo=Math.round(pctile(eff(BOF_MAX),.5)); hi=Math.round(pctile(eff(BOF_MIN),.5));
     basisN=n;
   }
   const spread=(pctile(prices,.75)-pctile(prices,.25))/ask;
@@ -287,7 +292,7 @@ function render(r,sel){
       <td>${c.fuel||'—'} · ${c.transmission||'—'}</td>
       <td>${c.city||'—'} <span class="adj">${c.seller||''}</span></td>
       <td><span class="src">${SRC[c.source]||c.source||'—'}</span></td>
-      <td class="p">${fmtL(c.adjusted_price)}<div class="adj">${c.is_dealer?'buy ≈ '+fmtL(c.effective_price):'private'}</div></td>
+      <td class="p">${fmtL(c.adjusted_price)}<div class="adj">${c.is_dealer?'buy ≈ '+fmtL(c.effective_price):c.source==='spinny_sold'?'sold price':c.source==='spinny_listed'?'fixed price':'private'}</div></td>
       <td>${c.link?`<a href="${c.link}" target="_blank" rel="noopener">view ↗</a>`:(c.source&&c.source.indexOf('spinny')===0?`<span class="adj">ID ${String(c.id||'').split(':').pop()}</span>`:'')}</td>
     </tr>`).join('');
   const srcMix=Object.entries(r.source_mix||{}).map(([k,v])=>`${SRC[k]||k} ${v}`).join(' · ');
