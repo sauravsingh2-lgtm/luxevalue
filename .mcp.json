@@ -3,7 +3,7 @@
     "codex": {
       "type": "stdio",
       "command": "codex",
-      "args": ["mcp", "serve"],
+      "args": ["mcp-server"],
       "env": {}
     }
   }

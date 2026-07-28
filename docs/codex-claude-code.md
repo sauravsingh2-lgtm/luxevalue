@@ -24,7 +24,7 @@ stdio MCP server:
     "codex": {
       "type": "stdio",
       "command": "codex",
-      "args": ["mcp", "serve"],
+      "args": ["mcp-server"],
       "env": {}
     }
   }
@@ -43,14 +43,15 @@ Code gets the connection automatically:
 4. Ask Claude Code to delegate, e.g. *"Use the codex tool to get a second
    opinion on this diff."*
 
-> Older Codex builds (< 0.39) named the server subcommand `codex mcp-server`
-> instead of `codex mcp serve`. If the server fails to start, check
-> `codex --version` and adjust `.mcp.json` accordingly.
+> The server subcommand is `codex mcp-server` (verified on codex-cli 0.145.0).
+> `codex mcp` (without `-server`) is a different command that manages Codex's
+> own external MCP servers — `codex mcp serve` is not valid. If the server
+> fails to start, run `codex --version` and `codex --help` to check.
 
 Alternatively, register it user-wide instead of per-project:
 
 ```bash
-claude mcp add --scope user codex -- codex mcp serve
+claude mcp add --scope user codex -- codex mcp-server
 ```
 
 ## Direction 2 — Codex calls Claude Code (one-time local setup)
@@ -75,6 +76,25 @@ etc.) are available to Codex, and you can prompt e.g. *"Use the claude_code
 tools to refactor the pricing table in index.html."*
 
 Verify with `codex mcp list`.
+
+## Remote sessions (Claude Code on the web)
+
+Cloud sessions start from a fresh container, so three things are needed there:
+
+1. **Codex CLI install** — handled automatically: the SessionStart hook in
+   `.claude/hooks/session-start.sh` installs `@openai/codex` when a remote
+   session boots (once this branch is merged to the default branch).
+2. **Auth** — `codex login` is interactive and unavailable remotely. Add an
+   `OPENAI_API_KEY` environment variable (as a secret) to the Claude Code
+   environment settings; MCP subprocesses inherit the session environment.
+3. **Network policy** — the environment's network policy must allow OpenAI
+   endpoints (`api.openai.com`, `auth.openai.com`, `chatgpt.com`). With the
+   default restricted policy these are blocked and Codex cannot make model
+   calls even when installed and authenticated.
+
+Items 2 and 3 are configured in the environment settings at
+[code.claude.com](https://code.claude.com/docs/en/claude-code-on-the-web),
+not in this repo.
 
 ## Shared instructions
 
