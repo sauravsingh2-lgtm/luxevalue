@@ -30,7 +30,11 @@ package manager, and no test suite.
 
 This repo is set up so Claude Code and Codex can call each other over MCP:
 
-- **Claude Code → Codex**: `.mcp.json` registers Codex as a stdio MCP server
-  (`codex mcp-server`), exposing `codex` / `codex-reply` tools inside Claude Code.
+- **Claude Code → Codex**: the official plugin
+  ([openai/codex-plugin-cc](https://github.com/openai/codex-plugin-cc)) is
+  enabled via `.claude/settings.json`, providing `/codex:review`,
+  `/codex:rescue`, and related commands. Additionally `.mcp.json` registers
+  Codex as a stdio MCP server (`codex mcp-server`), exposing raw
+  `codex` / `codex-reply` tools inside Claude Code.
 - **Codex → Claude Code**: add Claude Code as an MCP server in
   `~/.codex/config.toml` (see `docs/codex-claude-code.md` for the snippet).

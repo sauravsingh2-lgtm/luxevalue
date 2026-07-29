@@ -13,6 +13,31 @@ directions over the Model Context Protocol (MCP). Both CLIs can act as an MCP
 
 Both binaries must be on your `PATH`.
 
+## Official Codex plugin for Claude Code (recommended interface)
+
+The repo enables OpenAI's official plugin
+([openai/codex-plugin-cc](https://github.com/openai/codex-plugin-cc)) via
+`.claude/settings.json` (`extraKnownMarketplaces` + `enabledPlugins`), so it
+installs automatically when a session starts, locally and in the cloud. It
+layers richer workflows on top of the Codex CLI:
+
+- `/codex:review` and `/codex:adversarial-review` — Codex code reviews
+- `/codex:rescue` and `/codex:transfer` — delegate tasks / persistent threads
+- `/codex:status`, `/codex:result`, `/codex:cancel` — background job control
+- `/codex:setup` — readiness check
+
+To install it manually instead (e.g. user-wide rather than per-repo):
+
+```
+/plugin marketplace add openai/codex-plugin-cc
+/plugin install codex@openai-codex
+```
+
+The plugin drives the Codex CLI, so it has the same prerequisites as the MCP
+bridge below: `codex` on PATH and an authenticated session (ChatGPT login or
+API key). The raw MCP server in `.mcp.json` coexists with the plugin and
+exposes the low-level `codex` / `codex-reply` tools.
+
 ## Direction 1 — Claude Code calls Codex (already configured)
 
 The repo-root [`.mcp.json`](../.mcp.json) registers Codex as a project-scoped
