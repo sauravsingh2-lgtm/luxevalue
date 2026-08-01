@@ -373,7 +373,9 @@ function estimate({make,model,year,km,variant,fuel,transmission,city,owners}){
   const anchor=newCarAnchor(make,model,variant,year,city,adjusted);
   const rawEst=est;
   let capped=false, capLimited=false;
-  if(anchor && est>anchor.ceiling){
+  // benchmark-only anchors advise, they don't price
+  const capAdvisory=!!(anchor && est>anchor.ceiling && CAP_REQUIRES_RECORD && !anchor.from_record);
+  if(anchor && est>anchor.ceiling && !capAdvisory){
     capped=true;
     const rail=Math.round(est*(1-(CAP_MAX_CUT[anchor.list_basis]||.10)));
     const target=Math.max(anchor.ceiling, rail);
@@ -394,7 +396,7 @@ function estimate({make,model,year,km,variant,fuel,transmission,city,owners}){
     return Math.abs((a.km||0)-(km||0))-Math.abs((b.km||0)-(km||0));
   }).slice(0,12);
   return {ok:true,estimate:est,basis,basis_n:basisN,asking_median:ask,
-    anchor,capped,cap_limited:capLimited,raw_estimate:rawEst,
+    anchor,capped,cap_limited:capLimited,cap_advisory:capAdvisory,raw_estimate:rawEst,
     bof_low:lo,bof_high:hi,
     bof_pct:[Math.round(BOF_MIN*100),Math.round(BOF_MAX*100)],
     sample_size:n,confidence:conf,tier,city_scope:scope,
@@ -511,6 +513,12 @@ const NEARLY_NEW_MAX_AGE = 2;   // beyond this the new car stops being the compa
 // comp or a gap in the master sheet — e.g. a "Cayenne Base" listed at 210L against
 // a 117L model median. The rail keeps that from becoming a 21% cut on two comps.
 const CAP_MAX_CUT = {grade:.25, 'comp-grades':.12, 'model-median':.10};
+
+// Only a real record — a dealer quote, an OEM price list, a JATO row — may move a
+// price. Where all we have is a benchmark band, the ceiling is still computed and
+// shown, but as advice: it flags that a quote would probably change this price,
+// without acting on an estimate. Set false to let benchmarks cap as well.
+const CAP_REQUIRES_RECORD = true;
 
 const TODAY = (SNAP.scraped_at||'').slice(0,10) > (DISC.updated_on||'')
   ? (SNAP.scraped_at||'').slice(0,10) : DISC.updated_on;
@@ -738,7 +746,13 @@ function anchorPanel(r,sel){
   const src=a.from_record
     ? `${rec.source||'—'}${rec.source_ref?' · '+rec.source_ref:''}${rec.captured_on?' · seen '+rec.captured_on:''}`
     : 'no dealer quote on file — segment benchmark';
-  const note=r.capped
+  const note=r.cap_advisory
+    ? `<b>Worth a quote.</b> Comps put this car at <b>${fmtL(r.raw_estimate)}</b>, above the
+       <b>${fmtL(a.ceiling)}</b> ceiling implied by the benchmark band — a gap of
+       <b>${fmtL(r.raw_estimate-a.ceiling)}</b>. <b>The price has not been changed</b>: only a real
+       record moves a price, and this model has no quote on file. Get one for
+       ${sel.make} ${sel.model} and this estimate will likely come down.`
+    : r.capped
     ? `Comps put this car at <b>${fmtL(r.raw_estimate)}</b>, which is above what a brand-new one
        effectively costs today. Pulled down by <b>${fmtL(r.raw_estimate-r.estimate)}</b>
        against the comp-only read.`+
@@ -772,8 +786,9 @@ function anchorPanel(r,sel){
       ${orig}
     </div>
     <div class="capnote">${note}
-      ${a.confidence==='estimated'?`<br>Priced off a <b>segment benchmark</b>, not a quoted offer —
-        add a dealer quote for ${sel.make} ${sel.model} in the New-Car Discounts tab to replace it.`:''}
+      ${(a.confidence==='estimated'&&!r.cap_advisory)?`<br>Shown from a <b>segment benchmark</b>, not a
+        quoted offer, so it does not move the price. Add a dealer quote for ${sel.make} ${sel.model}
+        in the New-Car Discounts tab to make it count.`:''}
       ${a.stale?`<br>This offer <b>expired on ${a.valid_to}</b> — refresh it before relying on the cap.`:''}
       ${a.jato_stale?`<br><b>JATO logged an incentive change on ${a.jato_stale}</b>, after this quote was
         captured${rec.captured_on?' on '+rec.captured_on:''} — the offer behind this price has moved since.
@@ -831,6 +846,7 @@ function render(r,sel){
       <div class="chip">Priced on <b>${r.city_scope}</b></div>
       ${srcMix?`<div class="chip">Sources: <b>${srcMix}</b></div>`:''}
       ${r.capped?`<div class="chip">Capped by new-car discount <b>from ${fmtL(r.raw_estimate)}</b></div>`:''}
+      ${r.cap_advisory?`<div class="chip">Needs a new-car quote <b>· est. unchanged</b></div>`:''}
     </div>
     ${anchorPanel(r,sel)}
     ${cb.length>1?`<h2 style="margin-top:24px">City Price Nuance <span class="hint">— same car, fair buy price by city</span></h2>
@@ -892,8 +908,11 @@ function discRows(){
   if(st==='live') recs=recs.filter(isLive);
   else if(st==='expired') recs=recs.filter(isExpired);
   else if(st==='needs_quote') recs=recs.filter(r=>r.status==='needs_quote');
-  recs=recs.slice().sort((a,b)=>
-    (a.make||'').localeCompare(b.make||'')||(a.model||'').localeCompare(b.model||'')||(b.my||0)-(a.my||0));
+  // the worklist is a call list: biggest price impact first
+  recs=recs.slice().sort(st==='needs_quote'
+    ? (a,b)=>(b.impact||0)-(a.impact||0)||(a.make||'').localeCompare(b.make||'')
+    : (a,b)=>(a.make||'').localeCompare(b.make||'')||
+             (a.model||'').localeCompare(b.model||'')||(b.my||0)-(a.my||0));
   const box=$('#d-table');
   if(!recs.length){
     box.innerHTML=`<div class="empty">No records match this filter.<br>
@@ -918,7 +937,7 @@ function discRows(){
         : `<span class="bdg bdg-${esc(r.confidence||'estimated')}">${esc(r.confidence||'estimated')}</span>`)
         +(jstale?` <span class="bdg bdg-stale" title="JATO logged an incentive change on ${esc(jstale)}, after this quote was captured">overtaken ${esc(jstale)}</span>`:'');
       return `<tr>
-        <td>${esc(r.make)} ${esc(r.model)}</td>
+        <td>${esc(r.make)} ${esc(r.model)}${r.impact?`<div class="adj">quote worth ~${fmtL(r.impact)}</div>`:''}</td>
         <td>${esc(r.token&&r.token!=='*'?r.token:'all')}</td>
         <td>${esc(r.my)}</td>
         <td>${esc(r.city&&r.city!=='*'?r.city:'national')}</td>
@@ -1014,6 +1033,18 @@ function discWorklist(){
   for(const t of discTargets()){
     if(DISCDB.records.some(r=>norm(r.make)===norm(t.make)&&norm(r.model)===norm(t.model))) continue;
     const dep=`${t.n} car(s) of MY${CURRENT_YEAR-NEARLY_NEW_MAX_AGE}+ in the pool depend on this.`;
+    // How much a real quote would actually be worth: the gap between what comps say
+    // and the benchmark ceiling, which is exactly what we are declining to act on
+    // until someone gets a number. Biggest gaps are the calls worth making first.
+    let impact=0;
+    const yrs=[...new Set(POOL.filter(c=>norm(c.make)===norm(t.make)&&norm(c.model)===norm(t.model)&&
+      c.year&&CURRENT_YEAR-c.year<=NEARLY_NEW_MAX_AGE).map(c=>c.year))];
+    for(const y of yrs){
+      const e=estimate({make:t.make,model:t.model,year:y,km:null,variant:'',
+        fuel:'',transmission:'',city:'',owners:null});
+      if(e.ok && e.cap_advisory) impact=Math.max(impact, e.raw_estimate-e.anchor.ceiling);
+    }
+    impact=Math.round(impact);
     const list=listPrice(t.make,t.model,null,CURRENT_YEAR,LIST_WINDOW_NOW);
     let b;
     if(list){
@@ -1027,7 +1058,8 @@ function discWorklist(){
          exshowroom:0,c:{},confidence:'estimated',captured_on:TODAY,
          notes:`Awaiting a dealer quote AND an ex-showroom price — this model is missing from the master sheet, so no benchmark can be applied. ${dep}`};
     }
-    b.source='benchmark'; b.status='needs_quote'; b.id=discId(b);
+    b.source='benchmark'; b.status='needs_quote'; b.id=discId(b); b.impact=impact;
+    if(impact) b.notes+=` A quote here is worth about ${fmtL(impact)} — comps currently sit that far above the benchmark ceiling, and we are not acting on it.`;
     DISCDB.records.push(b); added++;
   }
   if(added){
@@ -1233,9 +1265,13 @@ function discExplain(){
       quarter actually pay, so a normally-priced car is left alone and only the dear third is trimmed.
       A model discounting <i>harder than benchmark</i> is what makes the cap bite — which is the whole
       point of keeping this repository current.<br>
-      <b>3. Cap, never lift.</b> The result is a ceiling. If the comps land below it nothing changes; if they
-      land above it the estimate is pulled down and the results page says by how much. Cars older than
-      ${NEARLY_NEW_MAX_AGE} years are untouched — the new car has stopped being their competition.<br>
+      <b>3. Cap, never lift — and only on real data.</b> The result is a ceiling. If the comps land below it
+      nothing changes; if they land above it the estimate is pulled down and the results page says by how much.
+      ${CAP_REQUIRES_RECORD?`<b>Only a real record moves a price.</b> Where all we have is a benchmark band the
+      ceiling is still shown, but as advice — the price is left alone and the car is flagged
+      <i>needs a new-car quote</i>, which is your signal that a quote on that model would change what we pay.`
+      :`Benchmark bands cap as well as real records.`}
+      Cars older than ${NEARLY_NEW_MAX_AGE} years are untouched — the new car has stopped being their competition.<br>
       <b>4. JATO keeps it honest.</b> A JATO export imports straight in: each row is a variant valid between
       a Data date and a Conclude date, tagged with why it changed — and one reason is <i>incentive change</i>,
       which is a discount record with its validity window already attached. Where the feed carries amount
