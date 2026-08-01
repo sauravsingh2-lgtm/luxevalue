@@ -188,9 +188,14 @@
       <span class="msg" id="d-msg"></span>
     </div>
     <div id="d-import" style="display:none;margin-top:14px">
-      <label for="d-import-text">Paste a discount JSON export (either the full
-        <code>{cycle,records:[…]}</code> object or a bare array of records)</label>
-      <textarea id="d-import-text" rows="7" placeholder='{"cycle":"2026-08","records":[…]}'></textarea>
+      <label for="d-import-text">Paste either a discount JSON export
+        (<code>{cycle,records:[…]}</code> or a bare array), or a <b>JATO Dynamics CSV export</b> —
+        detected automatically from its <code>Version state</code> + <code>UID</code>/<code>vehicleId</code>
+        columns. JATO rows tagged <i>incentive change</i> or <i>price change</i> become records, using
+        Data date / Conclude date as the validity window. Amount columns are picked up when the feed
+        carries them; without them the rows import as change signals that flag overtaken quotes.
+        <b>JATO content is licensed — import it here, never commit it.</b></label>
+      <textarea id="d-import-text" rows="7" placeholder='{"cycle":"2026-08","records":[…]}   — or —   UID,vehicleId,Data date,Version state,Conclude date,Version Name,…'></textarea>
       <div style="margin-top:10px;display:flex;gap:10px">
         <button class="btn2" id="d-import-merge">Merge into repository</button>
         <button class="btn2" id="d-import-replace">Replace repository</button>
@@ -422,6 +427,16 @@ function estimate({make,model,year,km,variant,fuel,transmission,city,owners}){
 //   confidence  string   verified (seen on a quote/invoice) | reported (2nd hand) | estimated (benchmark)
 //   status      string   live | needs_quote | superseded
 //   notes       string   free text
+//   jato_uid, jato_vehicle_id, jato_version, jato_state
+//               JATO Dynamics identity, when the row came from a JATO export. Keying
+//               to JATO's UID beats our free-text variant strings, and jato_state
+//               ("incentive change" / "price change") plus the date window is what
+//               tells us a quote has been overtaken. See the JATO section below.
+//
+// NOTE ON LICENSED DATA: this repository ships EMPTY and this file lives in a public
+// repo. JATO content is licensed per-contract and sourced from OEMs — import it at
+// runtime, never commit it. The exporter below emits your own records; if you have
+// imported a JATO feed, treat that export as licensed material too.
 const DISC = {
   version: 1,
   cycle: '2026-08',          // Indian discounts are month-bound; re-cut every month
@@ -585,13 +600,15 @@ function findDiscount(make, model, token, city){
     (!r.token || r.token==='*' || !token || norm(r.token)===norm(token)) &&
     (!r.city  || r.city==='*'  || !city  || norm(r.city)===norm(city)));
   if(!hits.length) return null;
-  const score=r=>
-    ((r.token&&r.token!=='*'&&token&&norm(r.token)===norm(token))?4:0)+
-    ((r.city &&r.city !=='*'&&city &&norm(r.city)===norm(city))?2:0)+
-    (r.confidence==='verified'?1:0);
-  return hits.slice().sort((a,b)=>
-    score(b)-score(a) || (b.my||0)-(a.my||0) ||
-    discTotals(b).effective-discTotals(a).effective)[0];
+  // scored once per candidate — staleByJato scans the table, so don't call it from
+  // inside the comparator
+  const scored=hits.map(r=>({r,
+    s:((r.token&&r.token!=='*'&&token&&norm(r.token)===norm(token))?4:0)+
+      ((r.city &&r.city !=='*'&&city &&norm(r.city)===norm(city))?2:0)+
+      (r.confidence==='verified'?1:0)-
+      (staleByJato(r)?3:0),          // a quote JATO has since overtaken loses to a fresh one
+    e:discTotals(r).effective}));
+  return scored.sort((a,b)=>b.s-a.s || (b.r.my||0)-(a.r.my||0) || b.e-a.e)[0].r;
 }
 
 // Benchmark stand-in when nothing is on file. Deliberately conservative: it
@@ -635,7 +652,8 @@ function newCarAnchor(make, model, variant, year, city, comps){
     off_pct:+(100*t.effective/list).toFixed(1),
     effective_new:effNew, gap_pct:Math.round(gap*100), ceiling,
     orig_list:listOrig, orig_effective:(listOrig&&origOff!=null)?listOrig-origOff:null,
-    confidence:used.confidence, stale:isExpired(used), valid_to:used.valid_to||null
+    confidence:used.confidence, stale:isExpired(used), valid_to:used.valid_to||null,
+    jato_stale:rec?staleByJato(used):null
   };
 }
 
@@ -715,7 +733,8 @@ function anchorPanel(r,sel){
       <b>− ${fmtL(c[f])}</b></div>`;
   }).join('');
   const badge=`<span class="bdg bdg-${a.confidence}">${a.confidence}</span>`+
-    (a.stale?' <span class="bdg bdg-stale">expired</span>':'');
+    (a.stale?' <span class="bdg bdg-stale">expired</span>':'')+
+    (a.jato_stale?' <span class="bdg bdg-stale">overtaken</span>':'');
   const src=a.from_record
     ? `${rec.source||'—'}${rec.source_ref?' · '+rec.source_ref:''}${rec.captured_on?' · seen '+rec.captured_on:''}`
     : 'no dealer quote on file — segment benchmark';
@@ -756,6 +775,9 @@ function anchorPanel(r,sel){
       ${a.confidence==='estimated'?`<br>Priced off a <b>segment benchmark</b>, not a quoted offer —
         add a dealer quote for ${sel.make} ${sel.model} in the New-Car Discounts tab to replace it.`:''}
       ${a.stale?`<br>This offer <b>expired on ${a.valid_to}</b> — refresh it before relying on the cap.`:''}
+      ${a.jato_stale?`<br><b>JATO logged an incentive change on ${a.jato_stale}</b>, after this quote was
+        captured${rec.captured_on?' on '+rec.captured_on:''} — the offer behind this price has moved since.
+        Re-quote before trusting the cap.`:''}
       <br><span class="adj">Ceiling compares used price against new <b>ex-showroom</b>. A new car also
       carries RTO, insurance and TCS on top, so the real-world gap is wider still.</span></div>
   </div>`;
@@ -858,6 +880,7 @@ function discStats(){
     <div class="stat"><b>${verified}</b><span>from a dealer quote</span></div>
     <div class="stat"><b>${covered.length}/${targets.length}</b><span>models covered · ${pct}%</span></div>
     <div class="stat"><b>${recs.filter(r=>r.status==='needs_quote').length}</b><span>awaiting a quote</span></div>
+    <div class="stat"><b>${live.filter(staleByJato).length}</b><span>overtaken by a JATO change</span></div>
     <div class="stat"><b>${youngN}</b><span>MY${CURRENT_YEAR-NEARLY_NEW_MAX_AGE}+ cars affected</span></div>
     <div class="stat"><b>${expired}</b><span>expired</span></div>
     <div class="stat"><b>${esc(DISCDB.cycle||'—')}</b><span>cycle · updated ${esc(DISCDB.updated_on||'—')}</span></div>`;
@@ -889,9 +912,11 @@ function discRows(){
         :listPrice(r.make,r.model,r.token,r.my,LIST_WINDOW_NOW);
       const pct=list?(100*t.effective/list).toFixed(1)+'%':'—';
       const exp=isExpired(r);
-      const badge=r.status==='needs_quote'
-        ? '<span class="bdg bdg-stale">awaiting quote</span>'
-        : `<span class="bdg bdg-${esc(r.confidence||'estimated')}">${esc(r.confidence||'estimated')}</span>`;
+      const jstale=staleByJato(r);
+      const badge=(r.status==='needs_quote'
+        ? `<span class="bdg bdg-stale">${r.source==='jato'?'jato signal':'awaiting quote'}</span>`
+        : `<span class="bdg bdg-${esc(r.confidence||'estimated')}">${esc(r.confidence||'estimated')}</span>`)
+        +(jstale?` <span class="bdg bdg-stale" title="JATO logged an incentive change on ${esc(jstale)}, after this quote was captured">overtaken ${esc(jstale)}</span>`:'');
       return `<tr>
         <td>${esc(r.make)} ${esc(r.model)}</td>
         <td>${esc(r.token&&r.token!=='*'?r.token:'all')}</td>
@@ -939,7 +964,7 @@ function discForm(){
     <h4 style="margin:16px 0 12px">Provenance — a record without this cannot be trusted next month</h4>
     <div class="cgrid">
       <div><label for="f-source">Source</label><select id="f-source">
-        ${['dealer_quote','oem_pricelist','oem_website','aggregator','field_visit']
+        ${['dealer_quote','jato','oem_pricelist','oem_website','aggregator','field_visit','benchmark']
           .map(s=>opt(s,r.source||'dealer_quote')).join('')}</select></div>
       <div><label for="f-ref">Reference <span class="hint">(dealership / quote no. / URL)</span></label>
         <input id="f-ref" value="${esc(r.source_ref)}"></div>
@@ -1024,9 +1049,150 @@ function discExport(){
   else dMsg('Shown below — copy it manually.',true);
 }
 
+// ----------------------------- JATO Dynamics --------------------------------
+// JATO's version history maps onto this schema almost one-for-one: every row is a
+// variant (UID / vehicleId) valid between a Data date and a Conclude date, tagged
+// with why it changed — and one of those reasons is literally "incentive change".
+// That is a discount record with a validity window already attached.
+//
+// Cars24's JATO contract is scoped to specs and features, so the export in Drive
+// carries the change EVENTS without the amounts. That is still worth importing:
+// an "incentive change" dated after a dealer quote tells the desk that quote has
+// been overtaken, which is the hardest thing to know otherwise. Rows that do carry
+// price/incentive columns (JATO can supply on-road price under the existing
+// contract, and incentives under its pricing module) import as full records.
+const JATO_COLS = {
+  uid:['uid'], vehicle_id:['vehicleid','vehicle id'],
+  data_date:['data date','datadate','valid from'],
+  conclude_date:['conclude date','concludedate','valid to'],
+  state:['version state','versionstate'],
+  version:['version name','versionname','version'],
+  availability:['version availability','availability'],
+  make:['make','brand'], model:['model'],
+  // price / incentive columns — present only when the feed includes them
+  list:['basic price','list price','ex-showroom price','ex showroom price','retail price','price'],
+  onroad:['on-road price','on road price','onroad price'],
+  incentive:['incentive','total incentive','customer incentive','consumer incentive','cash incentive'],
+  dealer:['dealer incentive','dealer discount','dealer contribution'],
+  exchange:['exchange bonus','loyalty bonus','exchange/loyalty']
+};
+const JATO_MAKE_ALIAS = {'mercedes':'Mercedes-Benz','mercedes benz':'Mercedes-Benz',
+  'mercedes-benz':'Mercedes-Benz','land rover':'Land Rover','range rover':'Land Rover',
+  'mini':'Mini','bmw':'BMW','jaguar':'Jaguar','audi':'Audi','volvo':'Volvo','lexus':'Lexus',
+  'porsche':'Porsche','jeep':'Jeep'};
+
+function parseCSV(text){
+  const rows=[]; let row=[], f='', q=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(q){ if(ch==='"'){ if(text[i+1]==='"'){f+='"';i++;} else q=false; } else f+=ch; }
+    else if(ch==='"') q=true;
+    else if(ch===','){ row.push(f); f=''; }
+    else if(ch==='\n'){ row.push(f); f=''; rows.push(row); row=[]; }
+    else if(ch!=='\r') f+=ch;
+  }
+  if(f!==''||row.length){ row.push(f); rows.push(row); }
+  return rows.filter(r=>r.some(x=>x.trim()!==''));
+}
+// JATO dates are YYYYMMDD integers; pass ISO through untouched
+function jatoDate(v){
+  const s=String(v||'').trim();
+  if(/^\d{8}$/.test(s)) return `${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}`;
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+}
+const jatoMake = v => {
+  const k=norm(v);
+  if(JATO_MAKE_ALIAS[k]) return JATO_MAKE_ALIAS[k];
+  return Object.keys(CAT.makes).find(m=>norm(m)===k) || v;
+};
+function looksLikeJato(headers){
+  const h=headers.map(norm);
+  return h.includes('version state') && (h.includes('uid')||h.includes('vehicleid'));
+}
+
+function jatoParse(text){
+  const rows=parseCSV(text);
+  if(rows.length<2) return {records:[], skipped:0, reason:'no rows'};
+  const head=rows[0].map(norm);
+  const col={};
+  for(const [k,names] of Object.entries(JATO_COLS)){
+    const i=head.findIndex(h=>names.includes(h));
+    if(i>=0) col[k]=i;
+  }
+  const g=(r,k)=>col[k]!=null ? String(r[col[k]]||'').trim() : '';
+  const money=(r,k)=>{const v=g(r,k).replace(/[^0-9.]/g,''); return v?Math.round(Number(v)):0;};
+  const hasAmounts=['incentive','dealer','exchange'].some(k=>col[k]!=null);
+  const out=[], byId={}; let skipped=0;
+  for(const r of rows.slice(1)){
+    const state=norm(g(r,'state'));
+    if(state!=='incentive change' && state!=='price change') { skipped++; continue; }
+    const make=jatoMake(g(r,'make'));
+    if(!CAT.makes[make]) { skipped++; continue; }          // not a brand we price
+    const rawModel=g(r,'model');
+    const model=Object.keys(CAT.makes[make].models).find(m=>norm(m)===norm(rawModel))||rawModel;
+    const from=jatoDate(g(r,'data_date')), to=jatoDate(g(r,'conclude_date'));
+    if(!from) { skipped++; continue; }
+    const my=parseInt(from.slice(0,4),10);
+    if(CURRENT_YEAR-my > NEARLY_NEW_MAX_AGE+1) { skipped++; continue; }  // too old to matter
+    // JATO India version names carry the city: "1.2 Trend (Mumbai)"
+    const vname=g(r,'version');
+    const m=vname.match(/\(([^)]+)\)\s*$/);
+    const city=(m&&CAT.cities.find(c=>norm(c)===norm(m[1])))||'*';
+    const c={};
+    if(col.incentive!=null && money(r,'incentive')) c.oem_cash=money(r,'incentive');
+    if(col.dealer!=null && money(r,'dealer')) c.dealer_cash=money(r,'dealer');
+    if(col.exchange!=null && money(r,'exchange')) c.exchange=money(r,'exchange');
+    const amounts=Object.keys(c).length>0;
+    const rec={make, model, token:'*', my, city,
+      stock_type:'current_my', exshowroom:col.list!=null?money(r,'list'):0, c,
+      valid_from:from, valid_to:to, captured_on:from, source:'jato',
+      source_ref:`JATO ${g(r,'uid')||''}${g(r,'vehicle_id')?'/'+g(r,'vehicle_id'):''}`.trim(),
+      confidence: amounts?'verified':'estimated',
+      status: amounts?'live':'needs_quote',
+      jato_uid:g(r,'uid'), jato_vehicle_id:g(r,'vehicle_id'),
+      jato_version:vname, jato_state:state,
+      notes: amounts
+        ? `Imported from JATO — ${state} effective ${from}.`
+        : `JATO logged an ${state} effective ${from}, but this export carries no amount columns. Get the figure from the dealer; the date is the signal.`};
+    rec.id=discId(rec)+'|'+(rec.jato_vehicle_id||from);
+    // one row per variant+window: keep the latest event
+    const k=[rec.make,rec.model,rec.city,rec.jato_uid||rec.jato_version].join('|');
+    if(!byId[k] || byId[k].valid_from < from) byId[k]=rec;
+  }
+  for(const k in byId) out.push(byId[k]);
+  return {records:out, skipped, hasAmounts};
+}
+
+// A dealer quote is overtaken the moment JATO logs a later incentive change for the
+// same model. This is what the specs-only feed buys us today.
+function staleByJato(r){
+  if(r.source==='jato' || !r.captured_on) return null;
+  const ev=DISCDB.records.filter(x=>x.source==='jato' && x.jato_state==='incentive change' &&
+    norm(x.make)===norm(r.make) && norm(x.model)===norm(r.model) &&
+    x.valid_from && x.valid_from > r.captured_on)
+    .sort((a,b)=>b.valid_from.localeCompare(a.valid_from))[0];
+  return ev ? ev.valid_from : null;
+}
+
 function discImport(replace){
-  let p;
-  try{p=JSON.parse($('#d-import-text').value);}catch(e){dMsg('Not valid JSON.',false);return;}
+  const raw=$('#d-import-text').value.trim();
+  if(!raw){dMsg('Nothing to import.',false);return;}
+  let p, jato=null;
+  if(raw[0]==='{'||raw[0]==='['){
+    try{p=JSON.parse(raw);}catch(e){dMsg('Not valid JSON.',false);return;}
+  }else{
+    const head=parseCSV(raw)[0]||[];
+    if(!looksLikeJato(head)){
+      dMsg('Unrecognised CSV. A JATO export needs at least "Version state" and "UID" or "vehicleId" columns.',false);
+      return;
+    }
+    jato=jatoParse(raw);
+    if(!jato.records.length){
+      dMsg(`No usable rows — ${jato.skipped} skipped (not an incentive/price change, brand not priced here, or too old).`,false);
+      return;
+    }
+    p={records:jato.records};
+  }
   const recs=Array.isArray(p)?p:(p&&Array.isArray(p.records)?p.records:null);
   if(!recs){dMsg('Expected an array of records, or an object with a "records" array.',false);return;}
   const clean=recs.filter(r=>r&&r.make&&r.model).map(r=>{
@@ -1041,7 +1207,10 @@ function discImport(replace){
   if(!Array.isArray(p)&&p.cycle) DISCDB.cycle=p.cycle;
   discSave();
   $('#d-import').style.display='none'; $('#d-import-text').value='';
-  dMsg(`${clean.length} record(s) ${replace?'loaded':'merged'}.`,true);
+  dMsg(jato
+    ? `${clean.length} JATO row(s) ${replace?'loaded':'merged'}, ${jato.skipped} skipped.`+
+      (jato.hasAmounts?'':' No amount columns in this export — imported as change signals, so quotes overtaken by one are now flagged.')
+    : `${clean.length} record(s) ${replace?'loaded':'merged'}.`, true);
   renderDisc();
 }
 
@@ -1066,7 +1235,13 @@ function discExplain(){
       point of keeping this repository current.<br>
       <b>3. Cap, never lift.</b> The result is a ceiling. If the comps land below it nothing changes; if they
       land above it the estimate is pulled down and the results page says by how much. Cars older than
-      ${NEARLY_NEW_MAX_AGE} years are untouched — the new car has stopped being their competition.
+      ${NEARLY_NEW_MAX_AGE} years are untouched — the new car has stopped being their competition.<br>
+      <b>4. JATO keeps it honest.</b> A JATO export imports straight in: each row is a variant valid between
+      a Data date and a Conclude date, tagged with why it changed — and one reason is <i>incentive change</i>,
+      which is a discount record with its validity window already attached. Where the feed carries amount
+      columns those become full records. Where it doesn't, the dated change events still land, and any dealer
+      quote captured before one is flagged <span class="bdg bdg-stale">overtaken</span> here and on the price
+      page. Knowing a quote has gone stale is most of the battle.
     </div>
     <div class="tablewrap"><table>
       <thead><tr><th>Age</th><th>Market pays vs list · median</th><th>· dearest quarter</th>
