@@ -68,6 +68,60 @@
   .err{color:#e08a6a;padding:14px 0}
   footer{color:var(--muted);font-size:11px;text-align:center;margin-top:28px;line-height:1.7}
   button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+
+  /* ---- tabs ---- */
+  .tabs{display:flex;gap:8px;margin-top:18px;border-bottom:1px solid var(--line)}
+  .tab{background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);
+     font:600 13px/1 'Segoe UI',system-ui,sans-serif;letter-spacing:.4px;text-transform:uppercase;
+     padding:12px 14px;cursor:pointer}
+  .tab:hover{color:var(--ink)}
+  .tab.on{color:var(--gold2);border-bottom-color:var(--gold)}
+  .view{display:none} .view.on{display:block}
+
+  /* ---- new-car anchor panel ---- */
+  .anchor{margin-top:22px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:16px 18px}
+  .anchor h3{margin:0 0 4px;font-size:13px;letter-spacing:.5px;text-transform:uppercase;color:var(--gold2)}
+  .waterfall{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+  .wrow{display:grid;grid-template-columns:1fr auto;gap:12px;font-size:13px;align-items:baseline}
+  .wrow span:first-child{color:var(--muted)}
+  .wrow b{color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .wrow.neg b{color:#e08a6a} .wrow.tot{border-top:1px solid var(--line);padding-top:8px}
+  .wrow.tot span:first-child{color:var(--ink)}
+  .capnote{margin-top:12px;font-size:12px;line-height:1.6;color:var(--muted);
+     border-left:2px solid var(--gold);padding-left:11px}
+  .capnote b{color:var(--ink)}
+
+  /* ---- badges ---- */
+  .bdg{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;
+     border-radius:5px;padding:2px 7px;border:1px solid var(--line);white-space:nowrap}
+  .bdg-verified{color:var(--green);border-color:#2c5c45;background:rgba(57,192,122,.09)}
+  .bdg-reported{color:var(--gold2);border-color:#5c4a1e;background:rgba(201,162,75,.09)}
+  .bdg-estimated{color:#93a0b4;background:rgba(147,160,180,.08)}
+  .bdg-stale{color:#e08a6a;border-color:#6b3b2a;background:rgba(224,138,106,.1)}
+
+  /* ---- discount repository ---- */
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:6px}
+  .toolbar > div{min-width:150px}
+  .btn2{background:var(--panel2);border:1px solid var(--line);color:var(--ink);font-weight:600;
+     font-size:13px;padding:10px 15px;border-radius:9px;cursor:pointer;white-space:nowrap}
+  .btn2:hover{border-color:var(--gold);color:var(--gold2)}
+  .btn2.danger:hover{border-color:#7a3b2a;color:#e08a6a}
+  .lnk{background:none;border:none;color:var(--gold2);cursor:pointer;font-size:12px;padding:0 5px}
+  .lnk:hover{text-decoration:underline}
+  .lnk.del{color:#c97a5e}
+  .cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+  .fieldset{border:1px solid var(--line);border-radius:11px;padding:16px;margin-top:14px;background:rgba(0,0,0,.15)}
+  .fieldset > h4{margin:0 0 12px;font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);font-weight:600}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 4px}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:110px}
+  .stat b{display:block;color:#fff;font-size:19px;font-variant-numeric:tabular-nums;line-height:1.3}
+  .stat span{color:var(--muted);font-size:11px}
+  .empty{color:var(--muted);font-size:13px;padding:18px 0;line-height:1.7}
+  textarea{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+     padding:11px 12px;border-radius:10px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;outline:none;resize:vertical}
+  textarea:focus{border-color:var(--gold)}
+  .msg{font-size:12px;margin-left:4px}
+  .msg.ok{color:var(--green)} .msg.bad{color:#e08a6a}
 </style>
 
 <div class="wrap">
@@ -77,6 +131,12 @@
     <div class="meta" id="meta"></div>
   </header>
 
+  <div class="tabs">
+    <button class="tab on" id="tab-price" data-view="view-price">Price Check</button>
+    <button class="tab" id="tab-disc" data-view="view-disc">New-Car Discounts</button>
+  </div>
+
+<div class="view on" id="view-price">
   <div class="card">
     <h2>Your Car</h2>
     <div class="grid">
@@ -100,6 +160,52 @@
   </div>
 
   <div class="card" id="result"></div>
+</div><!-- /view-price -->
+
+<div class="view" id="view-disc">
+  <div class="card">
+    <h2>New-Car Discount Repository</h2>
+    <p class="empty" style="padding:0 0 14px">
+      What an OEM or dealership is knocking off a <b>brand-new</b> car right now. A 2025/2026 used car
+      cannot be priced off list price — its real competition is a new car of the same model selling at
+      <b>ex-showroom &minus; discount</b>. Every record carries a source, a capture date and an expiry,
+      so a stale quote can never silently drive a price.
+    </p>
+    <div class="stats" id="disc-stats"></div>
+    <div class="toolbar" style="margin-top:16px">
+      <div><label for="d-filter-make">Brand</label><select id="d-filter-make"></select></div>
+      <div><label for="d-filter-status">Show</label><select id="d-filter-status">
+        <option value="live">Live records only</option>
+        <option value="all">All (incl. expired)</option>
+        <option value="needs_quote">Awaiting a quote</option>
+        <option value="expired">Expired only</option>
+      </select></div>
+      <button class="btn2" id="d-add">+ Add record</button>
+      <button class="btn2" id="d-worklist">Generate worklist</button>
+      <button class="btn2" id="d-export">Export JSON</button>
+      <button class="btn2" id="d-import-toggle">Import JSON</button>
+      <button class="btn2 danger" id="d-reset">Reset to snapshot</button>
+      <span class="msg" id="d-msg"></span>
+    </div>
+    <div id="d-import" style="display:none;margin-top:14px">
+      <label for="d-import-text">Paste a discount JSON export (either the full
+        <code>{cycle,records:[…]}</code> object or a bare array of records)</label>
+      <textarea id="d-import-text" rows="7" placeholder='{"cycle":"2026-08","records":[…]}'></textarea>
+      <div style="margin-top:10px;display:flex;gap:10px">
+        <button class="btn2" id="d-import-merge">Merge into repository</button>
+        <button class="btn2" id="d-import-replace">Replace repository</button>
+        <button class="btn2" id="d-import-cancel">Cancel</button>
+      </div>
+    </div>
+    <div id="d-form"></div>
+    <div class="tablewrap" id="d-table"></div>
+  </div>
+
+  <div class="card">
+    <h2>How a New-Car Discount Moves a Used Price</h2>
+    <div id="d-explain"></div>
+  </div>
+</div><!-- /view-disc -->
 
   <footer>
     Estimates anchor on Spinny sold transactions first, then Spinny fixed-price listings,
@@ -256,6 +362,20 @@ function estimate({make,model,year,km,variant,fuel,transmission,city,owners}){
     lo=Math.round(pctile(eff(BOF_MAX),.5)); hi=Math.round(pctile(eff(BOF_MIN),.5));
     basisN=n;
   }
+  // young cars (MY 2024+) are capped by the new-car deal: nobody pays more for a
+  // used example than a discounted brand-new one costs, less the nearly-new gap.
+  // Comps can't see this — aggregator asking prices anchor on undiscounted list.
+  const anchor=newCarAnchor(make,model,variant,year,city,adjusted);
+  const rawEst=est;
+  let capped=false, capLimited=false;
+  if(anchor && est>anchor.ceiling){
+    capped=true;
+    const rail=Math.round(est*(1-(CAP_MAX_CUT[anchor.list_basis]||.10)));
+    const target=Math.max(anchor.ceiling, rail);
+    capLimited=target>anchor.ceiling;   // rail bound before the ceiling did
+    const f=target/est;                 // slide the whole band, keep its shape
+    est=target; lo=Math.round(lo*f); hi=Math.round(hi*f);
+  }
   const spread=(pctile(prices,.75)-pctile(prices,.25))/ask;
   const conf=(n>=12&&spread<.25)?'High':(n>=6?'Medium':'Low');
   const srcMix={};
@@ -269,11 +389,254 @@ function estimate({make,model,year,km,variant,fuel,transmission,city,owners}){
     return Math.abs((a.km||0)-(km||0))-Math.abs((b.km||0)-(km||0));
   }).slice(0,12);
   return {ok:true,estimate:est,basis,basis_n:basisN,asking_median:ask,
+    anchor,capped,cap_limited:capLimited,raw_estimate:rawEst,
     bof_low:lo,bof_high:hi,
     bof_pct:[Math.round(BOF_MIN*100),Math.round(BOF_MAX*100)],
     sample_size:n,confidence:conf,tier,city_scope:scope,
     dealer_share:Math.round(100*adjusted.filter(a=>a.is_dealer).length/n),
     source_mix:srcMix,city_breakdown:cityBreakdown(make,model,year,km,variant,owners),comps:shown};
+}
+
+// ==================== new-car discount repository ==========================
+// A used 2025/2026 car does not compete with the list price of its model — it
+// competes with a BRAND-NEW car of that model sitting in a dealership right now
+// at (ex-showroom - discount). If the OEM is giving 12% off the new one, a
+// one-year-old example priced off list is simply overpriced. This repository
+// stores what is actually being knocked off new stock, per model / grade / city,
+// with provenance and an expiry date on every record.
+//
+// RECORD SCHEMA (all money in whole rupees, all dates ISO yyyy-mm-dd):
+//   id          string   stable key, "make|model|token|my|city"
+//   make,model  string   must match the listing catalogue spelling
+//   token       string   grade token from SNAP.vt ("amg","4matic",…) or "*" for whole model
+//   my          number   model year of the NEW stock the discount applies to
+//   city        string   city name, or "*" for a national/OEM-level offer
+//   stock_type  string   current_my | previous_my | outgoing_gen | demo
+//   exshowroom  number   list price the discount was quoted against (0 = use GT master sheet)
+//   c           object   discount components, see DISC_W below
+//   valid_from  string   offer start
+//   valid_to    string   offer expiry — past this date the record stops pricing
+//   captured_on string   date the figure was actually observed
+//   source      string   dealer_quote | oem_pricelist | oem_website | aggregator | field_visit
+//   source_ref  string   dealership name, quote number or URL
+//   confidence  string   verified (seen on a quote/invoice) | reported (2nd hand) | estimated (benchmark)
+//   status      string   live | needs_quote | superseded
+//   notes       string   free text
+const DISC = {
+  version: 1,
+  cycle: '2026-08',          // Indian discounts are month-bound; re-cut every month
+  updated_on: '2026-08-01',
+  records: []                // seeded by the pricing team — "Generate worklist" builds the to-do rows
+};
+
+// Component weighting for the *used-car ceiling*. A used buyer comparing against
+// new gets these same benefits, but not all of them are cash in hand.
+const DISC_W = {
+  oem_cash:    1.00,  // OEM consumer offer — straight off the invoice
+  dealer_cash: 1.00,  // dealer discount out of their own margin
+  corporate:   1.00,  // corporate / professional programme
+  loyalty:     1.00,  // brand-loyalty bonus
+  exchange:    0.60,  // needs a car to trade in — most, not all, buyers qualify
+  finance:     0.60,  // rate subvention, expressed as its cash-equivalent
+  insurance:   0.70,  // free/subsidised first-year cover
+  accessories: 0.50   // accessory or service pack at list value, worth ~half in cash
+};
+const DISC_FIELDS = Object.keys(DISC_W);
+const DISC_LABEL = {oem_cash:'OEM cash offer',dealer_cash:'Dealer discount',corporate:'Corporate benefit',
+  loyalty:'Loyalty bonus',exchange:'Exchange bonus',finance:'Finance/rate support',
+  insurance:'Insurance benefit',accessories:'Accessories / service pack'};
+// unconditional cash — available to every buyer, no trade-in and no soft value
+const DISC_CASH = ['oem_cash','dealer_cash','corporate','loyalty'];
+
+const STOCK_TYPES = {current_my:'Current MY',previous_my:'Previous MY stock',
+  outgoing_gen:'Outgoing generation',demo:'Demo / press car'};
+
+// Fallback when no quote is on file. These are SEGMENT BENCHMARK BANDS, not
+// quoted offers — total consumer benefit as a share of ex-showroom, by how
+// aggressively the brand discounts in India. Anything priced off these is
+// flagged "estimated" everywhere it surfaces, and one real dealer quote
+// replaces it. Tune the bands as the desk gathers evidence.
+const BRAND_TIER = {
+  'Porsche':'low','Lexus':'low',
+  'Mercedes-Benz':'mid','BMW':'mid','Audi':'mid','Volvo':'mid','Mini':'mid','Land Rover':'mid',
+  'Jaguar':'high','Jeep':'high'
+};
+const BRAND_TIER_DEFAULT = 'mid';
+const BENCH = {
+  low:  {current_my:.02, previous_my:.05, outgoing_gen:.08, demo:.12},
+  mid:  {current_my:.04, previous_my:.09, outgoing_gen:.14, demo:.18},
+  high: {current_my:.07, previous_my:.13, outgoing_gen:.19, demo:.24}
+};
+// how a benchmark total splits across components, for display only
+const BENCH_SPLIT = {oem_cash:.40, dealer_cash:.20, exchange:.25, accessories:.10, insurance:.05};
+
+// Gap a used car holds below the *discounted* new price, on an ex-showroom basis.
+//
+// CALIBRATED AGAINST THIS SNAPSHOT — do not hand-tune. Running the estimator over
+// every model with young stock and dividing by its master-sheet list price gives
+// the ratio the market actually pays:
+//        age 0: median 0.950, p75 1.019   (n=8 models)
+//        age 1: median 0.849, p75 0.930   (n=30)
+//        age 2: median 0.764, p75 0.867   (n=35)
+// The gap is set so that at the *benchmark* discount (~3.5% effective) the ceiling
+// lands between that median and p75 — i.e. it trims the dearest third of asking
+// prices and leaves a normally-priced car alone. What then makes it bite properly
+// is a model whose discount runs above benchmark, which is exactly the signal this
+// repository exists to carry. Gaps look small because the comparison is new
+// ex-showroom, while a new buyer also pays RTO, insurance and TCS on top.
+// Re-run the calibration whenever the listings snapshot is refreshed.
+const CALIB_RATIO = {0:{med:.950,p75:1.019}, 1:{med:.849,p75:.930}, 2:{med:.764,p75:.867}};
+const CALIB_BENCH_D = .035;     // effective discount the gaps were solved at
+const NEARLY_NEW_GAP = {0:.02, 1:.08, 2:.15};
+const NEARLY_NEW_MAX_AGE = 2;   // beyond this the new car stops being the comparison
+
+// How far the cap may pull an estimate down, by how well we know which grade the
+// new-car list price refers to. A big divergence from a pinned grade is real
+// signal; the same divergence off a model-median list is more often a mislabelled
+// comp or a gap in the master sheet — e.g. a "Cayenne Base" listed at 210L against
+// a 117L model median. The rail keeps that from becoming a 21% cut on two comps.
+const CAP_MAX_CUT = {grade:.25, 'comp-grades':.12, 'model-median':.10};
+
+const TODAY = (SNAP.scraped_at||'').slice(0,10) > (DISC.updated_on||'')
+  ? (SNAP.scraped_at||'').slice(0,10) : DISC.updated_on;
+
+// ---- persistence: the desk edits records in the browser; export commits them --
+const DISC_KEY = 'luxevalue.disc.v1';
+const clone = o => JSON.parse(JSON.stringify(o));
+let DISCDB = (()=>{
+  try{
+    const raw=localStorage.getItem(DISC_KEY);
+    if(raw){const p=JSON.parse(raw); if(p&&Array.isArray(p.records)) return p;}
+  }catch(e){/* private mode or corrupt payload — fall back to the shipped snapshot */}
+  return clone(DISC);
+})();
+function discSave(){
+  DISCDB.updated_on=TODAY;
+  try{localStorage.setItem(DISC_KEY,JSON.stringify(DISCDB));return true;}
+  catch(e){return false;}   // quota/private mode: in-memory edits still price correctly
+}
+
+const discId = r => [r.make,r.model,r.token||'*',r.my,r.city||'*'].join('|');
+const isExpired = r => !!(r.valid_to && r.valid_to < TODAY);
+const isLive = r => r.status!=='superseded' && r.status!=='needs_quote' && !isExpired(r);
+
+// Totals for one record. `cash` is unconditional money off; `headline` is what a
+// dealer would advertise; `effective` is what we actually price against.
+function discTotals(r){
+  const c=r.c||{};
+  let cash=0, headline=0, effective=0;
+  for(const f of DISC_FIELDS){
+    const v=Number(c[f])||0;
+    headline+=v; effective+=v*DISC_W[f];
+    if(DISC_CASH.includes(f)) cash+=v;
+  }
+  return {cash:Math.round(cash), headline:Math.round(headline), effective:Math.round(effective)};
+}
+
+// Ex-showroom for a model from the GT master sheet. `token` narrows to one grade;
+// without it we take the median grade. `window` caps how far the master sheet may
+// be extrapolated in years — a 2014 price is not evidence of what a car lists at
+// today, so a lookup that can only reach outside the window returns null and the
+// caller does without an anchor rather than inventing one.
+const LIST_WINDOW_NOW = 1;   // "new today" must be priced off an MY2025/26 entry
+const LIST_WINDOW_ORIG = 2;  // original-cost context can stretch a little further
+function listPrice(make, model, token, year, window){
+  const gp=GT[make+'|'+model]; if(!gp) return null;
+  const cands=[];
+  for(const [tk,ys] of Object.entries(gp)){
+    if(token && token!=='*' && tk!==token) continue;
+    let best=null;
+    for(const y of Object.keys(ys)){
+      if(!ys[y]) continue;
+      const d=Math.abs(+y-year);
+      if(window!=null && d>window) continue;
+      if(!best || d<best[0]) best=[d,ys[y]];
+    }
+    if(best) cands.push(best);
+  }
+  if(!cands.length) return (token&&token!=='*') ? listPrice(make,model,null,year,window) : null;
+  const b=Math.min(...cands.map(c=>c[0]));
+  return Math.round(median(cands.filter(c=>c[0]===b).map(c=>c[1])));
+}
+
+// Which grade should the anchor price against? With a variant picked, that one.
+// Without, the model median is wrong whenever the cars on sale skew to loaded
+// grades — a Cayenne "Base" comp at 210L against a 117L model-median list looks
+// like a 40% overprice when it is really a grade mismatch. So infer the grade mix
+// from the comps themselves and take the median list across them.
+function anchorList(make, model, token, comps, year, window){
+  if(token && token!=='*'){
+    const p=listPrice(make, model, token, year, window);
+    if(p) return {list:p, basis:'grade'};
+  }
+  const prices=(comps||[]).map(c=>c.variant&&VT[c.variant]?VT[c.variant]:null)
+    .filter(Boolean).map(t=>listPrice(make, model, t, year, window)).filter(Boolean);
+  if(prices.length) return {list:Math.round(median(prices)), basis:'comp-grades'};
+  const p=listPrice(make, model, null, year, window);
+  return p ? {list:p, basis:'model-median'} : {list:null, basis:'none'};
+}
+
+// Best matching record: exact grade and city beat wildcards, newer MY beats older,
+// and among equals the largest effective discount wins — that is the deal a buyer
+// would actually walk into.
+function findDiscount(make, model, token, city){
+  const hits=DISCDB.records.filter(r=>
+    norm(r.make)===norm(make) && norm(r.model)===norm(model) && isLive(r) &&
+    (!r.token || r.token==='*' || !token || norm(r.token)===norm(token)) &&
+    (!r.city  || r.city==='*'  || !city  || norm(r.city)===norm(city)));
+  if(!hits.length) return null;
+  const score=r=>
+    ((r.token&&r.token!=='*'&&token&&norm(r.token)===norm(token))?4:0)+
+    ((r.city &&r.city !=='*'&&city &&norm(r.city)===norm(city))?2:0)+
+    (r.confidence==='verified'?1:0);
+  return hits.slice().sort((a,b)=>
+    score(b)-score(a) || (b.my||0)-(a.my||0) ||
+    discTotals(b).effective-discTotals(a).effective)[0];
+}
+
+// Benchmark stand-in when nothing is on file. Deliberately conservative: it
+// assumes current-MY stock (the smallest band), so a missing quote can only
+// under-state the discount and never over-cut a used price.
+function benchDiscount(make, model, token, list){
+  const band=BENCH[BRAND_TIER[make]||BRAND_TIER_DEFAULT].current_my;
+  const total=Math.round(list*band), c={};
+  for(const [f,share] of Object.entries(BENCH_SPLIT)) c[f]=Math.round(total*share);
+  return {make, model, token:token||'*', my:CURRENT_YEAR, city:'*', stock_type:'current_my',
+    exshowroom:list, c, source:'benchmark', source_ref:`${BRAND_TIER[make]||BRAND_TIER_DEFAULT}-tier band`,
+    confidence:'estimated', status:'live', captured_on:TODAY,
+    notes:'Segment benchmark — no dealer quote on file for this model.'};
+}
+
+// The whole new-car picture behind one used car: what the new one lists at, what
+// it actually sells for after discount, and the ceiling that implies for this car.
+function newCarAnchor(make, model, variant, year, city, comps){
+  const age=CURRENT_YEAR-year;
+  if(!(age>=0 && age<=NEARLY_NEW_MAX_AGE)) return null;
+  const token=variant ? (VT[variant]||null) : null;
+  const now=anchorList(make, model, token, comps, CURRENT_YEAR, LIST_WINDOW_NOW);
+  const listNow=now.list;
+  if(!listNow) return null;      // no current list price on file → say nothing, cap nothing
+  const rec=findDiscount(make, model, token, city);
+  const used=rec || benchDiscount(make, model, token, listNow);
+  const list=Number(used.exshowroom)>0 ? Number(used.exshowroom) : listNow;
+  const t=discTotals(used);
+  const effNew=Math.max(1, list-t.effective);
+  const gap=NEARLY_NEW_GAP[age];
+  const ceiling=Math.round(effNew*(1-gap));
+  // what the car really cost its first owner, if that year's offer is on file
+  const listOrig=anchorList(make, model, token, comps, year, LIST_WINDOW_ORIG).list;
+  const recOrig=DISCDB.records.find(r=>norm(r.make)===norm(make)&&norm(r.model)===norm(model)&&
+    r.my===year&&isLive(r)&&(!r.token||r.token==='*'||!token||norm(r.token)===norm(token)));
+  const origOff=recOrig ? discTotals(recOrig).effective
+                        : (listOrig ? Math.round(listOrig*(t.effective/list)) : null);
+  return {
+    age, token, record:used, from_record:!!rec, list_basis:now.basis,
+    list, list_now:listNow, cash_off:t.cash, headline_off:t.headline, effective_off:t.effective,
+    off_pct:+(100*t.effective/list).toFixed(1),
+    effective_new:effNew, gap_pct:Math.round(gap*100), ceiling,
+    orig_list:listOrig, orig_effective:(listOrig&&origOff!=null)?listOrig-origOff:null,
+    confidence:used.confidence, stale:isExpired(used), valid_to:used.valid_to||null
+  };
 }
 
 // ------------------------- catalog + UI ------------------------------------
@@ -341,6 +704,63 @@ function check(){
   render(estimate(sel),sel);
 }
 
+// The new-car deal behind a young used car, shown as a waterfall so the desk can
+// see exactly which number moved the price and how good the underlying data is.
+function anchorPanel(r,sel){
+  const a=r.anchor; if(!a) return '';
+  const rec=a.record, c=rec.c||{};
+  const lines=DISC_FIELDS.filter(f=>Number(c[f])>0).map(f=>{
+    const w=DISC_W[f];
+    return `<div class="wrow neg"><span>${DISC_LABEL[f]}${w<1?` <span class="adj">· counted at ${Math.round(w*100)}%</span>`:''}</span>
+      <b>− ${fmtL(c[f])}</b></div>`;
+  }).join('');
+  const badge=`<span class="bdg bdg-${a.confidence}">${a.confidence}</span>`+
+    (a.stale?' <span class="bdg bdg-stale">expired</span>':'');
+  const src=a.from_record
+    ? `${rec.source||'—'}${rec.source_ref?' · '+rec.source_ref:''}${rec.captured_on?' · seen '+rec.captured_on:''}`
+    : 'no dealer quote on file — segment benchmark';
+  const note=r.capped
+    ? `Comps put this car at <b>${fmtL(r.raw_estimate)}</b>, which is above what a brand-new one
+       effectively costs today. Pulled down by <b>${fmtL(r.raw_estimate-r.estimate)}</b>
+       against the comp-only read.`+
+      (r.cap_limited
+        ? `<br><b>Cut deliberately limited.</b> The full ceiling of ${fmtL(a.ceiling)} would have taken
+           more off, but the list price here is not pinned to a single grade, so a gap that wide is more
+           likely a mislabelled comp or a hole in the master sheet than a real overprice.
+           Pick the exact variant, or add a grade-level discount record, to price this properly.`
+        : '')
+    : `Comps already sit below the ceiling, so the new-car discount does not bind here.
+       Headroom to the ceiling: <b>${fmtL(a.ceiling-r.raw_estimate)}</b>.`;
+  const orig=(a.orig_list&&a.orig_effective)
+    ? `<div class="wrow" style="margin-top:10px"><span>What it likely cost new in ${sel.year}
+         <span class="adj">· list ${fmtL(a.orig_list)} less the offer running then</span></span>
+       <b>${fmtL(a.orig_effective)}</b></div>` : '';
+  return `<div class="anchor">
+    <h3>New-Car Anchor ${badge}</h3>
+    <div class="adj">New ${sel.make} ${sel.model}${a.token&&a.token!=='*'?' · '+a.token:''} ·
+      ${STOCK_TYPES[rec.stock_type]||rec.stock_type||'—'} · ${rec.city&&rec.city!=='*'?rec.city:'national'} · ${src}</div>
+    <div class="waterfall">
+      <div class="wrow"><span>Ex-showroom, new (list)
+        <span class="adj">· ${a.list_basis==='grade'?'this grade':a.list_basis==='comp-grades'?'median of the grades on sale':'model median'}</span></span>
+        <b>${fmtL(a.list)}</b></div>
+      ${lines}
+      <div class="wrow tot"><span>Effective new price
+        <span class="adj">· ${a.off_pct}% off · ${fmtL(a.cash_off)} of it unconditional cash</span></span>
+        <b>${fmtL(a.effective_new)}</b></div>
+      <div class="wrow neg"><span>Nearly-new gap · ${a.age===0?'same model year':a.age+' yr old'}</span>
+        <b>− ${a.gap_pct}%</b></div>
+      <div class="wrow tot"><span>Ceiling for this used car</span><b>${fmtL(a.ceiling)}</b></div>
+      ${orig}
+    </div>
+    <div class="capnote">${note}
+      ${a.confidence==='estimated'?`<br>Priced off a <b>segment benchmark</b>, not a quoted offer —
+        add a dealer quote for ${sel.make} ${sel.model} in the New-Car Discounts tab to replace it.`:''}
+      ${a.stale?`<br>This offer <b>expired on ${a.valid_to}</b> — refresh it before relying on the cap.`:''}
+      <br><span class="adj">Ceiling compares used price against new <b>ex-showroom</b>. A new car also
+      carries RTO, insurance and TCS on top, so the real-world gap is wider still.</span></div>
+  </div>`;
+}
+
 function render(r,sel){
   const res=$('#result');
   if(!r.ok){res.innerHTML='<div class="err">'+(r.reason||'No estimate available.')+'</div>';return;}
@@ -388,13 +808,294 @@ function render(r,sel){
       <div class="chip"><b>${r.sample_size}</b> comps · <b>${r.dealer_share}%</b> dealer</div>
       <div class="chip">Priced on <b>${r.city_scope}</b></div>
       ${srcMix?`<div class="chip">Sources: <b>${srcMix}</b></div>`:''}
+      ${r.capped?`<div class="chip">Capped by new-car discount <b>from ${fmtL(r.raw_estimate)}</b></div>`:''}
     </div>
+    ${anchorPanel(r,sel)}
     ${cb.length>1?`<h2 style="margin-top:24px">City Price Nuance <span class="hint">— same car, fair buy price by city</span></h2>
       <div class="cities">${cityRows}</div>`:''}
     <h2 style="margin-top:24px">Comparable Listings</h2>
     <div class="tablewrap"><table>
       <thead><tr><th>Year</th><th>Variant</th><th>KM</th><th>Fuel/Trans</th><th>Location</th><th>Source</th><th>Actual Price</th><th></th></tr></thead>
       <tbody>${rows}</tbody></table></div>`;
+}
+
+// ---------------- discount repository: browse, edit, import/export ----------
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const pfmt=n=>n?fmtL(n):'—';
+let dEditing=null;   // id being edited, '' for a new record, null when the form is closed
+
+function dMsg(text,ok){
+  const el=$('#d-msg'); el.className='msg '+(ok?'ok':'bad'); el.textContent=text||'';
+  if(text) setTimeout(()=>{if(el.textContent===text)el.textContent='';},4000);
+}
+
+// Every make/model with young stock in the pool — i.e. the models where a new-car
+// discount would actually change a price. This is the coverage denominator.
+function discTargets(){
+  const seen={};
+  for(const c of POOL){
+    if(!c.make||!c.model||!c.year) continue;
+    if(CURRENT_YEAR-c.year>NEARLY_NEW_MAX_AGE || c.year>CURRENT_YEAR) continue;
+    const k=c.make+'|'+c.model;
+    seen[k]=seen[k]||{make:c.make,model:c.model,n:0};
+    seen[k].n++;
+  }
+  return Object.values(seen).sort((a,b)=>b.n-a.n||a.make.localeCompare(b.make));
+}
+
+function discStats(){
+  const recs=DISCDB.records;
+  const live=recs.filter(isLive);
+  const targets=discTargets();
+  const covered=targets.filter(t=>live.some(r=>norm(r.make)===norm(t.make)&&norm(r.model)===norm(t.model)));
+  const youngN=targets.reduce((s,t)=>s+t.n,0);
+  const verified=live.filter(r=>r.confidence==='verified').length;
+  const expired=recs.filter(isExpired).length;
+  const pct=targets.length?Math.round(100*covered.length/targets.length):0;
+  $('#disc-stats').innerHTML=`
+    <div class="stat"><b>${live.length}</b><span>live records</span></div>
+    <div class="stat"><b>${verified}</b><span>from a dealer quote</span></div>
+    <div class="stat"><b>${covered.length}/${targets.length}</b><span>models covered · ${pct}%</span></div>
+    <div class="stat"><b>${recs.filter(r=>r.status==='needs_quote').length}</b><span>awaiting a quote</span></div>
+    <div class="stat"><b>${youngN}</b><span>MY${CURRENT_YEAR-NEARLY_NEW_MAX_AGE}+ cars affected</span></div>
+    <div class="stat"><b>${expired}</b><span>expired</span></div>
+    <div class="stat"><b>${esc(DISCDB.cycle||'—')}</b><span>cycle · updated ${esc(DISCDB.updated_on||'—')}</span></div>`;
+}
+
+function discRows(){
+  const mk=$('#d-filter-make').value, st=$('#d-filter-status').value;
+  let recs=DISCDB.records.filter(r=>!mk||r.make===mk);
+  if(st==='live') recs=recs.filter(isLive);
+  else if(st==='expired') recs=recs.filter(isExpired);
+  else if(st==='needs_quote') recs=recs.filter(r=>r.status==='needs_quote');
+  recs=recs.slice().sort((a,b)=>
+    (a.make||'').localeCompare(b.make||'')||(a.model||'').localeCompare(b.model||'')||(b.my||0)-(a.my||0));
+  const box=$('#d-table');
+  if(!recs.length){
+    box.innerHTML=`<div class="empty">No records match this filter.<br>
+      <b>Generate worklist</b> creates a draft row for every model with 2024+ stock in the pool, pre-filled
+      with its segment benchmark and marked <i>awaiting a quote</i> — then replace each one with a real
+      dealer figure. Until a record exists, that model prices off the benchmark band.</div>`;
+    return;
+  }
+  box.innerHTML=`<table><thead><tr>
+      <th>Model</th><th>Grade</th><th>MY</th><th>City</th><th>Stock</th>
+      <th>Ex-showroom</th><th>Cash off</th><th>Total benefit</th><th>Effective</th>
+      <th>Valid to</th><th>Source</th><th></th></tr></thead><tbody>${
+    recs.map(r=>{
+      const t=discTotals(r);
+      const list=Number(r.exshowroom)>0?Number(r.exshowroom)
+        :listPrice(r.make,r.model,r.token,r.my,LIST_WINDOW_NOW);
+      const pct=list?(100*t.effective/list).toFixed(1)+'%':'—';
+      const exp=isExpired(r);
+      const badge=r.status==='needs_quote'
+        ? '<span class="bdg bdg-stale">awaiting quote</span>'
+        : `<span class="bdg bdg-${esc(r.confidence||'estimated')}">${esc(r.confidence||'estimated')}</span>`;
+      return `<tr>
+        <td>${esc(r.make)} ${esc(r.model)}</td>
+        <td>${esc(r.token&&r.token!=='*'?r.token:'all')}</td>
+        <td>${esc(r.my)}</td>
+        <td>${esc(r.city&&r.city!=='*'?r.city:'national')}</td>
+        <td>${esc(STOCK_TYPES[r.stock_type]||r.stock_type||'—')}</td>
+        <td class="p">${pfmt(list)}${!Number(r.exshowroom)?'<div class="adj">master sheet</div>':''}</td>
+        <td class="p">${pfmt(t.cash)}</td>
+        <td class="p">${pfmt(t.headline)}</td>
+        <td class="p">${pfmt(t.effective)}<div class="adj">${pct} off</div></td>
+        <td>${r.valid_to?esc(r.valid_to):'—'}${exp?'<div><span class="bdg bdg-stale">expired</span></div>':''}</td>
+        <td>${esc(r.source||'—')}${r.source_ref?`<div class="adj">${esc(r.source_ref)}</div>`:''}
+            <div>${badge}</div></td>
+        <td style="white-space:nowrap">
+          <button class="lnk" data-edit="${esc(r.id)}">edit</button>
+          <button class="lnk del" data-del="${esc(r.id)}">delete</button></td>
+      </tr>`;}).join('')}</tbody></table>`;
+}
+
+function discForm(){
+  const box=$('#d-form');
+  if(dEditing===null){box.innerHTML='';return;}
+  const r=dEditing ? DISCDB.records.find(x=>x.id===dEditing)||{} : {};
+  const c=r.c||{};
+  const opt=(v,cur,lbl)=>`<option value="${esc(v)}"${String(cur||'')===String(v)?' selected':''}>${esc(lbl||v)}</option>`;
+  const makes=Object.keys(CAT.makes).sort();
+  box.innerHTML=`<div class="fieldset">
+    <h4>${dEditing?'Edit record':'New discount record'}</h4>
+    <div class="cgrid">
+      <div><label for="f-make">Brand</label><select id="f-make">${makes.map(m=>opt(m,r.make)).join('')}</select></div>
+      <div><label for="f-model">Model</label><input id="f-model" value="${esc(r.model)}" placeholder="exactly as in the catalogue"></div>
+      <div><label for="f-token">Grade token <span class="hint">(* = all)</span></label><input id="f-token" value="${esc(r.token||'*')}"></div>
+      <div><label for="f-my">Model year of new stock</label><input id="f-my" type="number" value="${esc(r.my||CURRENT_YEAR)}"></div>
+      <div><label for="f-city">City <span class="hint">(* = national)</span></label><select id="f-city">
+        ${opt('*',r.city||'*','* national')}${CAT.cities.map(x=>opt(x,r.city)).join('')}</select></div>
+      <div><label for="f-stock">Stock type</label><select id="f-stock">
+        ${Object.entries(STOCK_TYPES).map(([k,v])=>opt(k,r.stock_type||'current_my',v)).join('')}</select></div>
+      <div><label for="f-ex">Ex-showroom <span class="hint">(blank = master sheet)</span></label>
+        <input id="f-ex" type="number" value="${r.exshowroom||''}" placeholder="e.g. 7680000"></div>
+    </div>
+    <h4 style="margin:16px 0 12px">Discount components — rupees off, leave blank for nil</h4>
+    <div class="cgrid">${DISC_FIELDS.map(f=>`
+      <div><label for="f-${f}">${DISC_LABEL[f]} <span class="hint">· ${Math.round(DISC_W[f]*100)}%</span></label>
+        <input id="f-${f}" type="number" value="${c[f]||''}" placeholder="0"></div>`).join('')}</div>
+    <h4 style="margin:16px 0 12px">Provenance — a record without this cannot be trusted next month</h4>
+    <div class="cgrid">
+      <div><label for="f-source">Source</label><select id="f-source">
+        ${['dealer_quote','oem_pricelist','oem_website','aggregator','field_visit']
+          .map(s=>opt(s,r.source||'dealer_quote')).join('')}</select></div>
+      <div><label for="f-ref">Reference <span class="hint">(dealership / quote no. / URL)</span></label>
+        <input id="f-ref" value="${esc(r.source_ref)}"></div>
+      <div><label for="f-captured">Captured on</label><input id="f-captured" type="date" value="${esc(r.captured_on||TODAY)}"></div>
+      <div><label for="f-from">Valid from</label><input id="f-from" type="date" value="${esc(r.valid_from||'')}"></div>
+      <div><label for="f-to">Valid to <span class="hint">(expiry)</span></label><input id="f-to" type="date" value="${esc(r.valid_to||'')}"></div>
+      <div><label for="f-conf">Confidence</label><select id="f-conf">
+        ${['verified','reported','estimated'].map(s=>opt(s,r.confidence||'verified')).join('')}</select></div>
+      <div><label for="f-status">Status</label><select id="f-status">
+        ${['live','needs_quote','superseded'].map(s=>opt(s,r.status||'live')).join('')}</select></div>
+    </div>
+    <div style="margin-top:12px"><label for="f-notes">Notes</label><input id="f-notes" value="${esc(r.notes)}"></div>
+    <div style="margin-top:14px;display:flex;gap:10px">
+      <button class="btn" id="f-save">Save record</button>
+      <button class="btn2" id="f-cancel">Cancel</button>
+    </div>
+  </div>`;
+  $('#f-save').onclick=discFormSave;
+  $('#f-cancel').onclick=()=>{dEditing=null;discForm();};
+}
+
+function discFormSave(){
+  const num=id=>{const v=$('#'+id).value.trim();return v===''?0:Math.round(Number(v));};
+  const model=$('#f-model').value.trim();
+  if(!model){dMsg('Model is required.',false);return;}
+  const c={}; DISC_FIELDS.forEach(f=>{const v=num('f-'+f); if(v) c[f]=v;});
+  const rec={make:$('#f-make').value, model, token:$('#f-token').value.trim()||'*',
+    my:parseInt($('#f-my').value,10)||CURRENT_YEAR, city:$('#f-city').value||'*',
+    stock_type:$('#f-stock').value, exshowroom:num('f-ex'), c,
+    valid_from:$('#f-from').value||'', valid_to:$('#f-to').value||'',
+    captured_on:$('#f-captured').value||TODAY, source:$('#f-source').value,
+    source_ref:$('#f-ref').value.trim(), confidence:$('#f-conf').value,
+    status:$('#f-status').value, notes:$('#f-notes').value.trim()};
+  rec.id=discId(rec);
+  const i=DISCDB.records.findIndex(x=>x.id===(dEditing||rec.id));
+  if(i>=0) DISCDB.records[i]=rec; else DISCDB.records.push(rec);
+  dEditing=null;
+  dMsg(discSave()?'Saved.':'Saved in memory — browser storage unavailable, export to keep it.',true);
+  renderDisc();
+}
+
+// One draft row per model with young stock and no live record, pre-filled with its
+// segment benchmark and flagged "awaiting quote". This is a worklist, not data —
+// the benchmark numbers stand in only until someone puts a real quote on the row.
+function discWorklist(){
+  let added=0, noPrice=0;
+  for(const t of discTargets()){
+    if(DISCDB.records.some(r=>norm(r.make)===norm(t.make)&&norm(r.model)===norm(t.model))) continue;
+    const dep=`${t.n} car(s) of MY${CURRENT_YEAR-NEARLY_NEW_MAX_AGE}+ in the pool depend on this.`;
+    const list=listPrice(t.make,t.model,null,CURRENT_YEAR,LIST_WINDOW_NOW);
+    let b;
+    if(list){
+      b=benchDiscount(t.make,t.model,null,list);
+      b.notes=`Awaiting a dealer quote — ${dep}`;
+    }else{
+      // no ex-showroom in the master sheet either, so there is nothing to benchmark
+      // against — the row still gets raised, it just needs the list price typed in too.
+      noPrice++;
+      b={make:t.make,model:t.model,token:'*',my:CURRENT_YEAR,city:'*',stock_type:'current_my',
+         exshowroom:0,c:{},confidence:'estimated',captured_on:TODAY,
+         notes:`Awaiting a dealer quote AND an ex-showroom price — this model is missing from the master sheet, so no benchmark can be applied. ${dep}`};
+    }
+    b.source='benchmark'; b.status='needs_quote'; b.id=discId(b);
+    DISCDB.records.push(b); added++;
+  }
+  if(added){
+    discSave();
+    $('#d-filter-make').value=''; $('#d-filter-status').value='needs_quote';  // show what was just raised
+    dMsg(`${added} draft row(s) raised${noPrice?` — ${noPrice} also need an ex-showroom price entered`:''}. Replace each with a real quote.`,true);
+  }else dMsg('Every model with young stock already has a record.',true);
+  renderDisc();
+}
+
+function discExport(){
+  const payload={version:DISC.version,cycle:DISCDB.cycle,updated_on:DISCDB.updated_on,records:DISCDB.records};
+  const txt=JSON.stringify(payload,null,2);
+  $('#d-import').style.display='block';
+  $('#d-import-text').value=txt;
+  if(navigator.clipboard) navigator.clipboard.writeText(txt).then(
+    ()=>dMsg(`${DISCDB.records.length} record(s) copied to clipboard.`,true),
+    ()=>dMsg('Shown below — copy it manually.',true));
+  else dMsg('Shown below — copy it manually.',true);
+}
+
+function discImport(replace){
+  let p;
+  try{p=JSON.parse($('#d-import-text').value);}catch(e){dMsg('Not valid JSON.',false);return;}
+  const recs=Array.isArray(p)?p:(p&&Array.isArray(p.records)?p.records:null);
+  if(!recs){dMsg('Expected an array of records, or an object with a "records" array.',false);return;}
+  const clean=recs.filter(r=>r&&r.make&&r.model).map(r=>{
+    const o=Object.assign({token:'*',city:'*',my:CURRENT_YEAR,stock_type:'current_my',
+      exshowroom:0,c:{},confidence:'reported',status:'live',captured_on:TODAY},r);
+    o.id=o.id||discId(o); return o;});
+  if(!clean.length){dMsg('No usable records — each needs at least make and model.',false);return;}
+  if(replace) DISCDB.records=clean;
+  else clean.forEach(r=>{
+    const i=DISCDB.records.findIndex(x=>x.id===r.id);
+    if(i>=0) DISCDB.records[i]=r; else DISCDB.records.push(r);});
+  if(!Array.isArray(p)&&p.cycle) DISCDB.cycle=p.cycle;
+  discSave();
+  $('#d-import').style.display='none'; $('#d-import-text').value='';
+  dMsg(`${clean.length} record(s) ${replace?'loaded':'merged'}.`,true);
+  renderDisc();
+}
+
+function discExplain(){
+  const tiers=Object.entries(BENCH).map(([k,v])=>{
+    const brands=Object.keys(BRAND_TIER).filter(b=>BRAND_TIER[b]===k).join(', ');
+    return `<tr><td>${k}${k===BRAND_TIER_DEFAULT?' <span class="adj">(default)</span>':''}</td>
+      <td class="adj">${esc(brands)||'—'}</td>
+      ${Object.keys(STOCK_TYPES).map(s=>`<td class="p">${Math.round(v[s]*100)}%</td>`).join('')}</tr>`;
+  }).join('');
+  $('#d-explain').innerHTML=`
+    <div class="empty" style="padding:0 0 8px">
+      <b>1. Effective new price.</b> Each component is weighted by how much of it a buyer really banks —
+      cash off the invoice counts fully, an exchange bonus needs a car to trade in, an accessory pack is
+      worth about half its list value. Ex-showroom minus the weighted total is what the new car actually costs.<br>
+      <b>2. Nearly-new gap.</b> A used car of the same model sits below that by
+      ${Object.entries(NEARLY_NEW_GAP).map(([a,g])=>`<b>${Math.round(g*100)}%</b> at ${a} yr`).join(', ')} —
+      same metal, shorter warranty, a name already on the RC. These are calibrated against this snapshot,
+      not assumed: at benchmark discount the ceiling lands between what the market's median and dearest
+      quarter actually pay, so a normally-priced car is left alone and only the dear third is trimmed.
+      A model discounting <i>harder than benchmark</i> is what makes the cap bite — which is the whole
+      point of keeping this repository current.<br>
+      <b>3. Cap, never lift.</b> The result is a ceiling. If the comps land below it nothing changes; if they
+      land above it the estimate is pulled down and the results page says by how much. Cars older than
+      ${NEARLY_NEW_MAX_AGE} years are untouched — the new car has stopped being their competition.
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Age</th><th>Market pays vs list · median</th><th>· dearest quarter</th>
+        <th>Gap applied</th><th>Ceiling at benchmark discount</th></tr></thead>
+      <tbody>${Object.entries(NEARLY_NEW_GAP).map(([a,g])=>{
+        const c=CALIB_RATIO[a]||{};
+        return `<tr><td>${a===' 0'?a:a} yr</td><td class="p">${c.med?c.med.toFixed(3):'—'}</td>
+          <td class="p">${c.p75?c.p75.toFixed(3):'—'}</td><td class="p">${Math.round(g*100)}%</td>
+          <td class="p">${((1-CALIB_BENCH_D)*(1-g)).toFixed(3)} <span class="adj">of list</span></td></tr>`;
+      }).join('')}</tbody></table></div>
+    <div class="empty" style="padding:10px 0 0">
+      Re-run this calibration whenever the listings snapshot is refreshed — the ratios move with the market.
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Tier</th><th>Brands</th>${Object.values(STOCK_TYPES).map(s=>`<th>${s}</th>`).join('')}</tr></thead>
+      <tbody>${tiers}</tbody></table></div>
+    <div class="empty" style="padding:10px 0 0">
+      Benchmark bands — total consumer benefit as a share of ex-showroom, used only where no quote exists.
+      They are deliberately conservative (current-MY column), so a missing quote under-states the discount
+      rather than over-cutting a price. Anything priced off them is labelled <span class="bdg bdg-estimated">estimated</span>
+      wherever it appears.
+    </div>`;
+}
+
+function renderDisc(){
+  const sel=$('#d-filter-make'), keep=sel.value;
+  fill(sel,[...new Set(DISCDB.records.map(r=>r.make))].sort(),'All brands');
+  sel.value=keep;
+  discStats(); discRows(); discForm(); discExplain();
 }
 
 // boot
@@ -410,6 +1111,44 @@ function render(r,sel){
   $('#model').onchange=onModel;
   $('#check').onclick=check;
   onMake();
+
+  // tabs
+  document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
+    document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===t.dataset.view));
+  });
+
+  // discount repository
+  $('#d-filter-make').onchange=discRows;
+  $('#d-filter-status').onchange=discRows;
+  $('#d-add').onclick=()=>{dEditing='';discForm();$('#f-model').focus();};
+  $('#d-worklist').onclick=discWorklist;
+  $('#d-export').onclick=discExport;
+  $('#d-import-toggle').onclick=()=>{
+    const b=$('#d-import'); const show=b.style.display==='none';
+    b.style.display=show?'block':'none'; if(show) $('#d-import-text').value='';
+  };
+  $('#d-import-merge').onclick=()=>discImport(false);
+  $('#d-import-replace').onclick=()=>discImport(true);
+  $('#d-import-cancel').onclick=()=>{$('#d-import').style.display='none';$('#d-import-text').value='';};
+  $('#d-reset').onclick=()=>{
+    if(!confirm('Discard every local edit and go back to the shipped snapshot?')) return;
+    DISCDB=clone(DISC); dEditing=null;
+    try{localStorage.removeItem(DISC_KEY);}catch(e){}
+    dMsg('Reset to the shipped snapshot.',true); renderDisc();
+  };
+  $('#d-table').addEventListener('click',e=>{
+    const ed=e.target.closest('[data-edit]'), dl=e.target.closest('[data-del]');
+    if(ed){dEditing=ed.dataset.edit;discForm();$('#f-model').scrollIntoView({block:'center'});}
+    else if(dl){
+      const r=DISCDB.records.find(x=>x.id===dl.dataset.del);
+      if(!r||!confirm(`Delete the ${r.make} ${r.model} (MY${r.my}) record?`)) return;
+      DISCDB.records=DISCDB.records.filter(x=>x.id!==dl.dataset.del);
+      if(dEditing===dl.dataset.del) dEditing=null;
+      discSave(); dMsg('Deleted.',true); renderDisc();
+    }
+  });
+  renderDisc();
 })();
 </script>
 
