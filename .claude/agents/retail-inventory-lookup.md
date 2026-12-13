@@ -51,7 +51,6 @@ Also include `APP_ID`, `MAKE`, `LISTING_STATUS` and `INVT_STATUS` for context.
 Return a short table with the 16 fields above, plus the sheet row number. Show money as the sheet shows it (for example `3,005,000`). Do not recalculate margin: use the sheet's `Margin` and `Margin+VAS` values.
 
 Add a note if any of these look inconsistent:
-- `BOOKINGS` greater than `VISITS`.
 - A blank or `#DIV/0!` value in a field the user asked for.
 - A `Margin` value that does not equal `LISTING_PRICE` minus `C24_QUOTE`.
 
