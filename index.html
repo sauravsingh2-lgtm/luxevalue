@@ -176,7 +176,9 @@
       <div><label for="d-filter-make">Brand</label><select id="d-filter-make"></select></div>
       <div><label for="d-filter-status">Show</label><select id="d-filter-status">
         <option value="live">Live records only</option>
-        <option value="all">All (incl. expired)</option>
+        <option value="all">All (incl. expired &amp; scheduled)</option>
+        <option value="pending">Scheduled (not yet in force)</option>
+        <option value="price">List-price changes</option>
         <option value="needs_quote">Awaiting a quote</option>
         <option value="expired">Expired only</option>
       </select></div>
@@ -434,16 +436,138 @@ function estimate({make,model,year,km,variant,fuel,transmission,city,owners}){
 //               to JATO's UID beats our free-text variant strings, and jato_state
 //               ("incentive change" / "price change") plus the date window is what
 //               tells us a quote has been overtaken. See the JATO section below.
+//   prior_exshowroom, price_event, list_delta_pct
+//               A record may assert a LIST PRICE rather than a discount. price_event
+//               is 'cut' or 'hike'; prior_exshowroom is what it was before, for audit;
+//               list_delta_pct expresses an across-the-range move as a percentage
+//               where no per-model rupee figure was published. A list assertion with
+//               no discount components overrides the master sheet but leaves the
+//               discount on the benchmark band — a sticker price is not evidence of
+//               what a dealer takes off it.
 //
-// NOTE ON LICENSED DATA: this repository ships EMPTY and this file lives in a public
-// repo. JATO content is licensed per-contract and sourced from OEMs — import it at
-// runtime, never commit it. The exporter below emits your own records; if you have
-// imported a JATO feed, treat that export as licensed material too.
+// model may be '*' for a brand-wide action (an announced across-the-range rise).
+// A record whose valid_from is in the future is PENDING: shown, but pricing nothing
+// until its start date, when it activates by itself.
+//
+// NOTE ON LICENSED DATA: JATO content is licensed per-contract and sourced from OEMs,
+// and this file lives in a public repo. Import a JATO feed at runtime, never commit
+// it. The seeded records below are all from public reporting, cited per record.
 const DISC = {
-  version: 1,
-  cycle: '2026-08',          // Indian discounts are month-bound; re-cut every month
-  updated_on: '2026-08-01',
-  records: []                // seeded by the pricing team — "Generate worklist" builds the to-do rows
+  version: 2,
+  cycle: '2026-12',          // Indian discounts are month-bound; re-cut every month
+  updated_on: '2026-12-29',
+  // ---------------------------------------------------------------------------
+  // SEEDED FROM PUBLIC REPORTING, 29 Dec 2026. Every record cites its source.
+  //
+  // What the public record actually contains, and what it does not: for Indian
+  // luxury brands, published sources carry LIST-PRICE changes but essentially no
+  // per-model discount amounts. CarDekho / CarWale / ZigWheels city "offers" pages
+  // are templated and carry no rupee figures; CarWale states outright that there is
+  // no manufacturer discount on BMW this month, dealer benefits aside. So the
+  // discount side of this table still has to come from dealer quotes or a JATO
+  // incentives feed. The list side, by contrast, just moved a great deal, and that
+  // alone repriced several cars in the book.
+  //
+  // Every seeded record is confidence 'reported' — credible trade press, not a quote
+  // or an invoice. None of them asserts a discount, so none of them switches the cap
+  // from advisory to binding. They correct the sticker, which is what was wrong.
+  // ---------------------------------------------------------------------------
+  records: [
+    // --- Mercedes-Benz CBU revision, effective 18 Dec 2026 (India-EU FTA + rupee).
+    // Nine imported models cut by Rs 7.5 lakh to Rs 65 lakh. Only those matching a
+    // model in this catalogue are recorded; the Maybach SL 680, AMG GT 63 variants
+    // and AMG A45 are not cars this tool prices, and the A45's hatch does not appear
+    // in the pool at all. Locally assembled (CKD) cars are explicitly NOT covered by
+    // the FTA revision — they are the +2.5% January record further down.
+    {
+      id:'Mercedes-Benz|G-Class|amg|2026|*',
+      make:'Mercedes-Benz', model:'G-Class', token:'amg', my:2026, city:'*',
+      stock_type:'current_my',
+      exshowroom:34000000, prior_exshowroom:38000000, price_event:'cut', c:{},
+      valid_from:'2026-12-18', valid_to:'', captured_on:'2026-12-29',
+      source:'oem_pricelist', source_ref:'Autocar Professional / GaadiKey / The Week, 18 Dec 2026',
+      confidence:'reported', status:'live',
+      notes:'AMG G 63 ex-showroom cut Rs 40 lakh (3.80 Cr -> 3.40 Cr) under the India-EU FTA. '+
+            'This also fills a hole: the master sheet has no AMG G-Class price after 2016, so without '+
+            'this record an AMG G 63 is priced off the G 400d at 2.55 Cr. Three MY2024+ AMG G 63s in the pool.'
+    },
+    {
+      id:'Mercedes-Benz|CLE Cabriolet|4matic|2026|*',
+      make:'Mercedes-Benz', model:'CLE Cabriolet', token:'4matic', my:2026, city:'*',
+      stock_type:'current_my',
+      exshowroom:10400000, prior_exshowroom:11600000, price_event:'cut', c:{},
+      valid_from:'2026-12-18', valid_to:'', captured_on:'2026-12-29',
+      source:'oem_pricelist', source_ref:'Autocar Professional / GaadiKey, 18 Dec 2026',
+      confidence:'reported', status:'live',
+      notes:'CLE 300 Cabriolet cut Rs 12 lakh (1.16 Cr -> 1.04 Cr). Matches the master sheet 4matic '+
+            'entry of 115 L. Deliberately NOT applied to this model\'s "amg" token: that token holds '+
+            '"300 AMG Line", a CLE 300 on AMG Line trim, not the CLE 53 that took the Rs 9 lakh cut.'
+    },
+    {
+      id:'Mercedes-Benz|S-Class|maybach|2026|*',
+      make:'Mercedes-Benz', model:'S-Class', token:'maybach', my:2026, city:'*',
+      stock_type:'current_my',
+      exshowroom:32500000, prior_exshowroom:34500000, price_event:'cut', c:{},
+      valid_from:'2026-12-18', valid_to:'', captured_on:'2026-12-29',
+      source:'oem_pricelist', source_ref:'GaadiKey / Autocar Professional, 18 Dec 2026',
+      confidence:'reported', status:'live',
+      notes:'Maybach S 680 cut Rs 20 lakh (3.45 Cr -> 3.25 Cr). The master sheet has no "maybach" token '+
+            'for the S-Class at all, so this is the only current list price for one. No MY2024+ Maybach '+
+            'in the pool today, so it prices nothing yet — it is here so that it does when one arrives.'
+    },
+
+    // --- Announced January 2027 list rises. PENDING: valid_from is in the future, so
+    // these are visible but price nothing until 1 Jan, when they activate themselves.
+    // Relevant because a rising new-car list lifts the ceiling, which firms up what a
+    // young used car can hold.
+    {
+      id:'Audi|*|*|2027|*',
+      make:'Audi', model:'*', token:'*', my:2027, city:'*', stock_type:'current_my',
+      exshowroom:0, list_delta_pct:2.0, price_event:'hike', c:{},
+      valid_from:'2027-01-01', valid_to:'', captured_on:'2026-12-29',
+      source:'oem_pricelist', source_ref:'Audi India press release, 24 Nov 2026',
+      confidence:'reported', status:'live',
+      notes:'Audi India announced an increase of up to 2% across the range from 1 Jan 2027. '+
+            'Autocar India put the effect at Rs 1.04 lakh to Rs 4.68 lakh depending on model. '+
+            'Recorded at the stated ceiling of 2%.'
+    },
+    {
+      id:'BMW|*|*|2027|*',
+      make:'BMW', model:'*', token:'*', my:2027, city:'*', stock_type:'current_my',
+      exshowroom:0, list_delta_pct:3.0, price_event:'hike', c:{},
+      valid_from:'2027-01-01', valid_to:'', captured_on:'2026-12-29',
+      source:'oem_website', source_ref:'BMW Group India CEO statement, Dec 2026 trade press',
+      confidence:'reported', status:'live',
+      notes:'BMW Group India signalled a 2-4% rise from January 2027; recorded at the 3% midpoint. '+
+            'Replace with the published model-wise list when it lands.'
+    },
+    {
+      id:'Mercedes-Benz|*|*|2027|*',
+      make:'Mercedes-Benz', model:'*', token:'*', my:2027, city:'*', stock_type:'current_my',
+      exshowroom:0, list_delta_pct:2.5, price_event:'hike', c:{},
+      valid_from:'2027-01-01', valid_to:'', captured_on:'2026-12-29',
+      source:'aggregator', source_ref:'Auto Punditz, Dec 2026 (single source, uncorroborated)',
+      confidence:'reported', status:'live',
+      notes:'Reported rise of up to 2.5% from January 2027 on LOCALLY ASSEMBLED (CKD) cars, which the '+
+            'India-EU FTA revision does not cover. Single source and not corroborated elsewhere — verify '+
+            'before relying on it. The three CBU cut records above are model-specific and outrank this.'
+    },
+
+    // --- A negative finding, recorded so nobody re-researches it. Kept as
+    // needs_quote so it documents without pricing: "no factory discount" is not the
+    // same as "no discount", since the same source says dealer benefits continue.
+    {
+      id:'BMW|*|*|2026|*',
+      make:'BMW', model:'*', token:'*', my:2026, city:'*', stock_type:'current_my',
+      exshowroom:0, c:{},
+      valid_from:'2026-12-01', valid_to:'2026-12-31', captured_on:'2026-12-29',
+      source:'aggregator', source_ref:'CarWale BMW offers page, Dec 2026',
+      confidence:'reported', status:'needs_quote',
+      notes:'CarWale reports NO manufacturer discount on BMW in Dec 2026, with dealer-level benefits '+
+            'still possible. So the factory side is zero and the dealer side is unknown — which is a '+
+            'dealer quote away, not a published figure. Checked 29 Dec 2026; do not re-research.'
+    }
+  ]
 };
 
 // Component weighting for the *used-car ceiling*. A used buyer comparing against
@@ -520,8 +644,13 @@ const CAP_MAX_CUT = {grade:.25, 'comp-grades':.12, 'model-median':.10};
 // without acting on an estimate. Set false to let benchmarks cap as well.
 const CAP_REQUIRES_RECORD = true;
 
-const TODAY = (SNAP.scraped_at||'').slice(0,10) > (DISC.updated_on||'')
-  ? (SNAP.scraped_at||'').slice(0,10) : DISC.updated_on;
+// Real today, not the snapshot date: a record's validity window is about the
+// calendar, and an offer that lapsed last week must stop pricing even if the
+// listings snapshot is older than that.
+const TODAY = new Date().toISOString().slice(0,10);
+const SNAP_DATE = (SNAP.scraped_at||'').slice(0,10);
+const SNAP_AGE_DAYS = SNAP_DATE
+  ? Math.round((Date.parse(TODAY)-Date.parse(SNAP_DATE))/864e5) : null;
 
 // ---- persistence: the desk edits records in the browser; export commits them --
 const DISC_KEY = 'luxevalue.disc.v1';
@@ -529,19 +658,36 @@ const clone = o => JSON.parse(JSON.stringify(o));
 let DISCDB = (()=>{
   try{
     const raw=localStorage.getItem(DISC_KEY);
-    if(raw){const p=JSON.parse(raw); if(p&&Array.isArray(p.records)) return p;}
+    if(raw){
+      const p=JSON.parse(raw);
+      if(p&&Array.isArray(p.records)){
+        if((p.version||1) >= DISC.version) return p;
+        // Shipped seed is newer than what this browser cached. Take the new seed but
+        // keep anything the desk added itself, matched by id, so a refresh never
+        // silently discards a dealer quote someone typed in.
+        const seedIds=new Set(DISC.records.map(r=>r.id));
+        const mine=p.records.filter(r=>!seedIds.has(r.id));
+        return {...clone(DISC), records:[...clone(DISC).records, ...mine], migrated_from:p.version||1};
+      }
+    }
   }catch(e){/* private mode or corrupt payload — fall back to the shipped snapshot */}
   return clone(DISC);
 })();
 function discSave(){
+  DISCDB.version=DISC.version;
   DISCDB.updated_on=TODAY;
   try{localStorage.setItem(DISC_KEY,JSON.stringify(DISCDB));return true;}
   catch(e){return false;}   // quota/private mode: in-memory edits still price correctly
 }
 
-const discId = r => [r.make,r.model,r.token||'*',r.my,r.city||'*'].join('|');
+const discId = r => [r.make,r.model||'*',r.token||'*',r.my,r.city||'*'].join('|');
 const isExpired = r => !!(r.valid_to && r.valid_to < TODAY);
-const isLive = r => r.status!=='superseded' && r.status!=='needs_quote' && !isExpired(r);
+// An announced-but-not-yet-effective change (a January price hike recorded in
+// December) is real and worth showing, but must not price anything until its
+// start date. It activates by itself when the date arrives.
+const isPending = r => !!(r.valid_from && r.valid_from > TODAY);
+const isLive = r => r.status!=='superseded' && r.status!=='needs_quote' &&
+  !isExpired(r) && !isPending(r);
 
 // Totals for one record. `cash` is unconditional money off; `headline` is what a
 // dealer would advertise; `effective` is what we actually price against.
@@ -599,24 +745,37 @@ function anchorList(make, model, token, comps, year, window){
   return p ? {list:p, basis:'model-median'} : {list:null, basis:'none'};
 }
 
-// Best matching record: exact grade and city beat wildcards, newer MY beats older,
-// and among equals the largest effective discount wins — that is the deal a buyer
-// would actually walk into.
+// Best matching record: exact model, grade and city beat wildcards, newer MY beats
+// older, and among equals the largest effective discount wins — that is the deal a
+// buyer would actually walk into. model '*' carries a brand-wide action, such as an
+// announced across-the-range price rise.
 function findDiscount(make, model, token, city){
   const hits=DISCDB.records.filter(r=>
-    norm(r.make)===norm(make) && norm(r.model)===norm(model) && isLive(r) &&
+    norm(r.make)===norm(make) && isLive(r) &&
+    (!r.model || r.model==='*' || norm(r.model)===norm(model)) &&
     (!r.token || r.token==='*' || !token || norm(r.token)===norm(token)) &&
     (!r.city  || r.city==='*'  || !city  || norm(r.city)===norm(city)));
   if(!hits.length) return null;
   // scored once per candidate — staleByJato scans the table, so don't call it from
   // inside the comparator
   const scored=hits.map(r=>({r,
-    s:((r.token&&r.token!=='*'&&token&&norm(r.token)===norm(token))?4:0)+
+    s:((r.model&&r.model!=='*'&&norm(r.model)===norm(model))?8:0)+
+      ((r.token&&r.token!=='*'&&token&&norm(r.token)===norm(token))?4:0)+
       ((r.city &&r.city !=='*'&&city &&norm(r.city)===norm(city))?2:0)+
       (r.confidence==='verified'?1:0)-
       (staleByJato(r)?3:0),          // a quote JATO has since overtaken loses to a fresh one
     e:discTotals(r).effective}));
   return scored.sort((a,b)=>b.s-a.s || (b.r.my||0)-(a.r.my||0) || b.e-a.e)[0].r;
+}
+
+// The list price a record asserts. `exshowroom` is an absolute override, for a
+// revision we know in rupees; `list_delta_pct` is a proportional one, for an
+// across-the-range move announced as a percentage. Either beats the master sheet,
+// because the sheet is a snapshot and these are the corrections to it.
+function recordList(rec, fallback){
+  if(Number(rec.exshowroom)>0) return Math.round(Number(rec.exshowroom));
+  if(Number(rec.list_delta_pct)) return Math.round(fallback*(1+Number(rec.list_delta_pct)/100));
+  return fallback;
 }
 
 // Benchmark stand-in when nothing is on file. Deliberately conservative: it
@@ -642,8 +801,23 @@ function newCarAnchor(make, model, variant, year, city, comps){
   const listNow=now.list;
   if(!listNow) return null;      // no current list price on file → say nothing, cap nothing
   const rec=findDiscount(make, model, token, city);
-  const used=rec || benchDiscount(make, model, token, listNow);
-  const list=Number(used.exshowroom)>0 ? Number(used.exshowroom) : listNow;
+  // A record can assert a list price without asserting a discount — a published
+  // ex-showroom revision is a fact about the sticker, not about what comes off it.
+  // Take the new list from it and keep the discount on the benchmark band, so the
+  // cap stays advisory: we have not learnt what a dealer is knocking off.
+  let used=rec, priceOnly=false;
+  if(rec && rec.price_event && discTotals(rec).headline===0){
+    priceOnly=true;
+    const newList=recordList(rec, listNow);
+    used=Object.assign({}, benchDiscount(make, model, token, newList), {
+      exshowroom:newList, prior_exshowroom:rec.prior_exshowroom, price_event:rec.price_event,
+      source:rec.source, source_ref:rec.source_ref, captured_on:rec.captured_on,
+      valid_from:rec.valid_from, valid_to:rec.valid_to, notes:rec.notes,
+      confidence:'estimated'});
+  } else if(!rec){
+    used=benchDiscount(make, model, token, listNow);
+  }
+  const list=recordList(used, listNow);
   const t=discTotals(used);
   const effNew=Math.max(1, list-t.effective);
   const gap=NEARLY_NEW_GAP[age];
@@ -655,7 +829,8 @@ function newCarAnchor(make, model, variant, year, city, comps){
   const origOff=recOrig ? discTotals(recOrig).effective
                         : (listOrig ? Math.round(listOrig*(t.effective/list)) : null);
   return {
-    age, token, record:used, from_record:!!rec, list_basis:now.basis,
+    age, token, record:used, from_record:!!rec&&!priceOnly, price_only:priceOnly,
+    list_basis:now.basis,
     list, list_now:listNow, cash_off:t.cash, headline_off:t.headline, effective_off:t.effective,
     off_pct:+(100*t.effective/list).toFixed(1),
     effective_new:effNew, gap_pct:Math.round(gap*100), ceiling,
@@ -745,7 +920,16 @@ function anchorPanel(r,sel){
     (a.jato_stale?' <span class="bdg bdg-stale">overtaken</span>':'');
   const src=a.from_record
     ? `${rec.source||'—'}${rec.source_ref?' · '+rec.source_ref:''}${rec.captured_on?' · seen '+rec.captured_on:''}`
-    : 'no dealer quote on file — segment benchmark';
+    : (r.anchor.price_only
+        ? `list from ${rec.source_ref||rec.source||'a published revision'} · discount still a benchmark`
+        : 'no dealer quote on file — segment benchmark');
+  const revision=rec.price_event
+    ? `<div class="wrow"><span>Published ${rec.price_event==='cut'?'cut':'rise'}${rec.valid_from?' · effective '+rec.valid_from:''}
+         ${rec.prior_exshowroom?`<span class="adj">· was ${fmtL(rec.prior_exshowroom)}</span>`:''}</span>
+       <b>${rec.prior_exshowroom&&rec.exshowroom
+            ? (rec.price_event==='cut'?'− ':'+ ')+fmtL(Math.abs(rec.prior_exshowroom-rec.exshowroom))
+            : (rec.list_delta_pct?(rec.list_delta_pct>0?'+':'')+rec.list_delta_pct+'%':'—')}</b></div>`
+    : '';
   const note=r.cap_advisory
     ? `<b>Worth a quote.</b> Comps put this car at <b>${fmtL(r.raw_estimate)}</b>, above the
        <b>${fmtL(a.ceiling)}</b> ceiling implied by the benchmark band — a gap of
@@ -776,6 +960,7 @@ function anchorPanel(r,sel){
       <div class="wrow"><span>Ex-showroom, new (list)
         <span class="adj">· ${a.list_basis==='grade'?'this grade':a.list_basis==='comp-grades'?'median of the grades on sale':'model median'}</span></span>
         <b>${fmtL(a.list)}</b></div>
+      ${revision}
       ${lines}
       <div class="wrow tot"><span>Effective new price
         <span class="adj">· ${a.off_pct}% off · ${fmtL(a.cash_off)} of it unconditional cash</span></span>
@@ -786,9 +971,12 @@ function anchorPanel(r,sel){
       ${orig}
     </div>
     <div class="capnote">${note}
-      ${(a.confidence==='estimated'&&!r.cap_advisory)?`<br>Shown from a <b>segment benchmark</b>, not a
+      ${(a.confidence==='estimated'&&!r.cap_advisory&&!r.anchor.price_only)?`<br>Shown from a <b>segment benchmark</b>, not a
         quoted offer, so it does not move the price. Add a dealer quote for ${sel.make} ${sel.model}
         in the New-Car Discounts tab to make it count.`:''}
+      ${r.anchor.price_only?`<br>The <b>list price here is published</b>, not estimated — but a sticker is not
+        a discount, so the amount coming off it is still a benchmark band and the ceiling stays advisory.
+        A dealer quote for ${sel.make} ${sel.model} is what makes it bind.`:''}
       ${a.stale?`<br>This offer <b>expired on ${a.valid_to}</b> — refresh it before relying on the cap.`:''}
       ${a.jato_stale?`<br><b>JATO logged an incentive change on ${a.jato_stale}</b>, after this quote was
         captured${rec.captured_on?' on '+rec.captured_on:''} — the offer behind this price has moved since.
@@ -895,6 +1083,8 @@ function discStats(){
     <div class="stat"><b>${live.length}</b><span>live records</span></div>
     <div class="stat"><b>${verified}</b><span>from a dealer quote</span></div>
     <div class="stat"><b>${covered.length}/${targets.length}</b><span>models covered · ${pct}%</span></div>
+    <div class="stat"><b>${recs.filter(r=>r.price_event).length}</b><span>list-price changes</span></div>
+    <div class="stat"><b>${recs.filter(isPending).length}</b><span>scheduled ahead</span></div>
     <div class="stat"><b>${recs.filter(r=>r.status==='needs_quote').length}</b><span>awaiting a quote</span></div>
     <div class="stat"><b>${live.filter(staleByJato).length}</b><span>overtaken by a JATO change</span></div>
     <div class="stat"><b>${youngN}</b><span>MY${CURRENT_YEAR-NEARLY_NEW_MAX_AGE}+ cars affected</span></div>
@@ -907,6 +1097,8 @@ function discRows(){
   let recs=DISCDB.records.filter(r=>!mk||r.make===mk);
   if(st==='live') recs=recs.filter(isLive);
   else if(st==='expired') recs=recs.filter(isExpired);
+  else if(st==='pending') recs=recs.filter(isPending);
+  else if(st==='price') recs=recs.filter(r=>r.price_event);
   else if(st==='needs_quote') recs=recs.filter(r=>r.status==='needs_quote');
   // the worklist is a call list: biggest price impact first
   recs=recs.slice().sort(st==='needs_quote'
@@ -927,17 +1119,25 @@ function discRows(){
       <th>Valid to</th><th>Source</th><th></th></tr></thead><tbody>${
     recs.map(r=>{
       const t=discTotals(r);
-      const list=Number(r.exshowroom)>0?Number(r.exshowroom)
-        :listPrice(r.make,r.model,r.token,r.my,LIST_WINDOW_NOW);
+      const base=listPrice(r.make,r.model,r.token,r.my,LIST_WINDOW_NOW);
+      const list=recordList(r, base);
       const pct=list?(100*t.effective/list).toFixed(1)+'%':'—';
       const exp=isExpired(r);
       const jstale=staleByJato(r);
+      const pend=isPending(r);
+      const ev=r.price_event
+        ? `<div class="adj">list ${r.price_event==='cut'?'cut':'rise'} ${
+            r.prior_exshowroom&&r.exshowroom
+              ? fmtL(Math.abs(r.prior_exshowroom-r.exshowroom))+' from '+fmtL(r.prior_exshowroom)
+              : (r.list_delta_pct?(r.list_delta_pct>0?'+':'')+r.list_delta_pct+'%':'')}</div>`
+        : '';
       const badge=(r.status==='needs_quote'
         ? `<span class="bdg bdg-stale">${r.source==='jato'?'jato signal':'awaiting quote'}</span>`
         : `<span class="bdg bdg-${esc(r.confidence||'estimated')}">${esc(r.confidence||'estimated')}</span>`)
+        +(pend?` <span class="bdg bdg-reported">from ${esc(r.valid_from)}</span>`:'')
         +(jstale?` <span class="bdg bdg-stale" title="JATO logged an incentive change on ${esc(jstale)}, after this quote was captured">overtaken ${esc(jstale)}</span>`:'');
       return `<tr>
-        <td>${esc(r.make)} ${esc(r.model)}${r.impact?`<div class="adj">quote worth ~${fmtL(r.impact)}</div>`:''}</td>
+        <td>${esc(r.make)} ${esc(r.model==='*'?'all models':r.model)}${ev}${r.impact?`<div class="adj">quote worth ~${fmtL(r.impact)}</div>`:''}</td>
         <td>${esc(r.token&&r.token!=='*'?r.token:'all')}</td>
         <td>${esc(r.my)}</td>
         <td>${esc(r.city&&r.city!=='*'?r.city:'national')}</td>
@@ -1313,6 +1513,20 @@ function renderDisc(){
 (function(){
   const bySrc=Object.entries(SNAP.by_source||{}).map(([k,v])=>`${SRC[k]||k} ${v.toLocaleString('en-IN')}`).join(' · ');
   $('#meta').innerHTML=`${POOL.length.toLocaleString('en-IN')} listings · ${bySrc}<br><span class="adj">snapshot ${SNAP.scraped_at||'—'}</span>`;
+  // The comps are a snapshot. Once it is months old the calibration behind the cap
+  // was measured on a different market, so say so rather than price quietly off it.
+  if(SNAP_AGE_DAYS!=null && SNAP_AGE_DAYS>60){
+    const w=document.createElement('div');
+    w.className='card'; w.style.cssText='border-color:#6b3b2a;background:linear-gradient(180deg,#241a16,#12151c)';
+    w.innerHTML=`<h2 style="color:#e08a6a">Listings snapshot is ${SNAP_AGE_DAYS} days old</h2>
+      <div class="empty" style="padding:0">
+        Comps were scraped on <b>${esc(SNAP_DATE)}</b>; today is <b>${esc(TODAY)}</b>. Used prices and the
+        used/list ratios the nearly-new gap was calibrated against both move over that span, so treat
+        young-car estimates as indicative and re-run the calibration after the next refresh.
+        The discount records below are dated independently and are current.
+      </div>`;
+    const v=$('#view-price'); v.insertBefore(w, v.firstChild);
+  }
   fill($('#make'),Object.keys(CAT.makes).sort(),'Select brand');
   fill($('#city'),CAT.cities,'All cities');
   const years=[];for(let y=CAT.ymax;y>=CAT.ymin;y--)years.push(y);
